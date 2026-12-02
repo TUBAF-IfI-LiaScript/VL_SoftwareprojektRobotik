@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.4.31
+version:  0.4.32
 language: de
 narrator: Deutsch Female
 
@@ -514,7 +514,7 @@ Ein Topic funktioniert wie ein Radiosender. Der Sender strahlt sein Programm aus
 graph LR
     classDef rosnode rx:500px,ry:500px
     L["LiDAR-Treiber"] --> SC["/scan"] --> F["Fahrverhalten"]
-    K["Kamera-Treiber"] --> IMG["/camera/image_raw"]
+    K["Kamera-Treiber"] --> IMG["/camera/image_compressed"]
     IMG --> S["Spurerkennung"]
     IMG --> A["Ampelerkennung"]
     S --> LN["/lane"] --> F
@@ -597,8 +597,8 @@ sequenceDiagram
     end
     rect rgba(0, 120, 255, 0.12)
     Note over K,S: ② SEDP: Endpunkte und QoS abgleichen
-    K->>S: DATA(w): sende /camera/image_raw · Image · BEST_EFFORT
-    S->>K: DATA(r): lese /camera/image_raw · Image · RELIABLE
+    K->>S: DATA(w): sende /camera/image_compressed · CompressedImage · BEST_EFFORT
+    S->>K: DATA(r): lese /camera/image_compressed · CompressedImage · RELIABLE
     alt Subscriber fordert mehr, als der Publisher bietet
     Note over S: kein Match, keine Daten<br/>[WARN] incompatible QoS
     else QoS kompatibel
@@ -651,8 +651,8 @@ sequenceDiagram
     end
     rect rgba(0, 120, 255, 0.12)
     Note over K,S: ② SEDP: Endpunkte und QoS abgleichen
-    K->>S: DATA(w): sende /camera/image_raw · Image · BEST_EFFORT
-    S->>K: DATA(r): lese /camera/image_raw · Image · RELIABLE
+    K->>S: DATA(w): sende /camera/image_compressed · CompressedImage · BEST_EFFORT
+    S->>K: DATA(r): lese /camera/image_compressed · CompressedImage · RELIABLE
     alt Subscriber fordert mehr, als der Publisher bietet
     Note over S: kein Match, keine Daten<br/>[WARN] incompatible QoS
     else QoS kompatibel
@@ -1145,7 +1145,7 @@ Die Topics zeigen das Prinzip, das uns durch die ganze Veranstaltung begleitet: 
 | `/odom`      | geschätzte Position aus den Radumdrehungen       | `nav_msgs/msg/Odometry`       |
 | `/imu`       | Beschleunigungen und Drehraten                   | `sensor_msgs/msg/Imu`         |
 | `/cmd_vel`   | Fahrbefehl: Vorwärts- und Drehgeschwindigkeit    | `geometry_msgs/msg/TwistStamped` |
-| Kamerabild   | je nach Treiber z.B. `/camera/image_raw`         | `sensor_msgs/msg/Image`       |
+| `/camera/image_compressed` | Kamerabild, JPEG-komprimiert         | `sensor_msgs/msg/CompressedImage` |
 
     --{{0}}--
 Was beim turtlesim funktioniert, funktioniert beim echten Roboter genauso. Der TurtleBot 3 stellt seine Sensoren und Antriebe ebenfalls als Topics bereit. Die Nachrichtentypen kennen Sie zum Teil schon: Der LiDAR liefert den LaserScan von vorhin. Gefahren wird mit TwistStamped, also einem Twist mit Kopfzeile und Zeitstempel. Unsere Roboter laufen mit ROS 2 Jazzy und nehmen ein einfaches Twist nicht an. Deshalb braucht auch die Tastatursteuerung den Parameter stamped.

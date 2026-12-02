@@ -618,6 +618,6 @@ Damit die Reihenfolge nicht ausdiskutiert werden muss:
 
 --------------------------------------------------------------------------------
 
-**🗺️ Nächster Halt:** VL 04 · Sensorik (Mi 2.12. · 11:30–13:00) – Sie wissen, was die Sensoren des TurtleBots messen und wo ihre Grenzen liegen. [Auf der Kurslandkarte ansehen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=01)
+**🗺️ Nächster Halt:** VL 04 · Sensorik + Odometrie (Mi 2.12. · 11:30–13:00) – Sie wissen, was die Sensoren Ihres TurtleBots messen, wie genau und wie oft – und warum seine Odometrie nach jeder Runde ein Stück danebenliegt. [Auf der Kurslandkarte ansehen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=01)
 
 <!-- kurslandkarte:ausblick-ende -->

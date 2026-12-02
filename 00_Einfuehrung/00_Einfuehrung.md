@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Copilot & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.3.1
+version:  0.3.2
 language: de
 narrator: Deutsch Female
 
@@ -514,7 +514,7 @@ graph LR
         M["Motortreiber"]
     end
     L -- "/scan" --> F
-    K -- "/camera/image_raw" --> F
+    K -- "/camera/image_compressed" --> F
     F -- "/cmd_vel" --> M
 ```
 

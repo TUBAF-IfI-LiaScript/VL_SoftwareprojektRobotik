@@ -1,5 +1,5 @@
 {
- "stand": "23.11.2026",
+ "stand": "02.12.2026",
  "version": "0.5.2",
  "kurs": {
   "basis": "https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/",
@@ -444,6 +444,7 @@
     "Gemeinsamer Startpunkt",
     "Checkpoint Teil 1",
     "Teil 2: Bag-Aufnahme",
+    "Die nächsten Praktika im Überblick",
     "Aufgabe: Planen, was aufgenommen wird",
     "Denkanstöße: Sensorik und Bildverarbeitung",
     "Denkanstöße: Erkennung, Fusion, Navigation",
@@ -461,7 +462,7 @@
    "typ": "VL",
    "datei": "04_Sensorik/04_Sensorik.md",
    "datum": "2026-11-30",
-   "kurz": "Sensorik",
+   "kurz": "Sensorik + Odometrie",
    "ende": "2026-12-02",
    "tage": [
     "2026-12-02"
@@ -470,31 +471,47 @@
    "woche_tage": "30.11.–4.12.",
    "wann": "Mi 2.12. · 11:30–13:00",
    "wann_kurz": "Mi 2.12.",
-   "leitfrage": "Sie wissen, was die Sensoren des TurtleBots messen und wo ihre Grenzen liegen.",
+   "leitfrage": "Sie wissen, was die Sensoren Ihres TurtleBots messen, wie genau und wie oft – und warum seine Odometrie nach jeder Runde ein Stück danebenliegt.",
    "freigegeben": false,
-   "status": "Bestand",
+   "status": "ausgearbeitet",
    "block": 2,
    "pdf": null,
    "anwendet": [],
    "abschnitte": [
-    "Sensorik mobiler Roboter",
-    "Einordnung: Sensoren in der Roboterarchitektur",
+    "Sensorik und Odometrie",
+    "Wo stehen wir?",
+    "Leitfrage: Wem glaubt der Roboter?",
+    "Was misst Ihr TurtleBot?",
     "Was ist ein Sensor?",
+    "Integrationsebenen eines Sensors",
     "Klassifikation von Sensoren",
-    "Integrationsebenen",
-    "Wichtige Sensorparameter",
-    "Propriozeptive Sensorik",
+    "Was folgt aus der Klasse?",
+    "Kenngrößen eines Sensors",
+    "Messbereich und Auflösung",
+    "Genauigkeit und Präzision",
+    "Rauschen: Mittelwert und Standardabweichung",
+    "Querempfindlichkeit",
+    "Abtastung und Zeitstempel",
+    "Aliasing an der LED-Ampel",
+    "Zeitstempel: Messzeit oder Empfangszeit?",
     "Inertialsensorik (IMU)",
-    "Odometrie",
-    "Exterozeptive Sensoren (Distanzen und Positionen)",
-    "Laufzeitmessung (Ultraschall)",
-    "Phasenverschiebung",
-    "Triangulation",
-    "Positionsbestimmung: GNSS (GPS)",
-    "Mathematische Grundlagen der GNSS-Positionsbestimmung",
-    "Genauigkeit und Fehlerquellen bei GNSS",
-    "Zusammenfassung",
-    "Ausblick: VL 3 - Koordinatensysteme und Transformationen"
+    "Was im IMU-Chip passiert",
+    "Integration macht aus einem Bias eine Drift",
+    "Warum zwei Messketten?",
+    "Messkette am Nano: vom Chip zur ROS-Nachricht",
+    "Live-Demo: Arduino Nano 33 BLE Sense",
+    "Live-Demo: Ergebnis einer Aufnahme",
+    "Dieselben Fragen an den TurtleBot-Treiber",
+    "Radencoder (Raddrehzahlgeber)",
+    "Fünf Fragen an den Encoder",
+    "Odometrie: aus Encodern und IMU zur Pose",
+    "Differentialantrieb",
+    "Pose-Update im TurtleBot-Treiber",
+    "Fehlerquellen der Odometrie",
+    "/odom und der Frame odom",
+    "Zusammenfassung und Ausblick",
+    "Aufgabe der Woche",
+    "Selbstkontrolle: Sensoren, Kenngrößen und Drift"
    ]
   },
   {
@@ -1449,54 +1466,87 @@
    "name": "Sensor",
    "linie": "wahrnehmung",
    "vl": 7,
-   "abschnitt": 3,
-   "ebene": 1,
+   "abschnitt": 5,
+   "ebene": 2,
    "code": false,
-   "erklaerung": "Ein Sensor wandelt physikalische, chemische oder biologische Messgrößen in elektrische Signale um.",
-   "fehlvorstellung": null
+   "erklaerung": "Wandelt eine physikalische Messgröße in ein elektrisches Signal und beim TurtleBot schließlich in eine ROS-Nachricht um.",
+   "fehlvorstellung": "„Ein Sensor liefert den wahren Wert.“"
   },
   {
    "id": "propextero",
    "name": "Propriozeptiv/exterozeptiv",
    "linie": "wahrnehmung",
    "vl": 7,
-   "abschnitt": 4,
-   "ebene": 1,
+   "abschnitt": 7,
+   "ebene": 2,
    "code": false,
-   "erklaerung": "Propriozeptive Sensoren messen den Roboterzustand (Encoder, IMU), exterozeptive die Umgebung (Kamera, Lidar, Ultraschall).",
-   "fehlvorstellung": null
+   "erklaerung": "Propriozeptiv misst den Roboter selbst (Encoder, IMU), exterozeptiv die Umgebung (LiDAR, Kamera); aktive Sensoren senden selbst (LiDAR), passive empfangen nur (Kamera).",
+   "fehlvorstellung": "„Propriozeptive Sensoren sind immer verlässlich, weil sie von der Umgebung unabhängig sind.“"
   },
   {
    "id": "sensorparam",
-   "name": "Sensorparameter",
+   "name": "Kenngrößen eines Sensors",
    "linie": "wahrnehmung",
    "vl": 7,
-   "abschnitt": 6,
+   "abschnitt": 9,
    "ebene": 2,
    "code": false,
-   "erklaerung": "Messbereich, Auflösung, Linearität, Messfrequenz, Querempfindlichkeit und Öffnungswinkel charakterisieren einen Sensor.",
-   "fehlvorstellung": "„Eine hohe Auflösung bedeutet automatisch eine hohe Genauigkeit.“"
+   "erklaerung": "Messbereich, Auflösung, Genauigkeit, Präzision, Abtastrate und Querempfindlichkeit beschreiben, was ein Sensor leisten kann – das Datenblatt nennt sie, die Messreihe prüft sie.",
+   "fehlvorstellung": "„Die Angaben im Datenblatt gelten in jeder Umgebung.“"
   },
   {
-   "id": "pose",
-   "name": "Pose (6 DoF)",
-   "linie": "mathe",
+   "id": "genauigkeit",
+   "name": "Genauigkeit vs. Präzision",
+   "linie": "wahrnehmung",
    "vl": 7,
-   "abschnitt": 7,
+   "abschnitt": 11,
    "ebene": 1,
    "code": false,
-   "erklaerung": "Die Pose kombiniert Position (x, y, z) und Orientierung (Rotationsmatrix oder Quaternion) zu sechs Freiheitsgraden.",
-   "fehlvorstellung": null
+   "erklaerung": "Genauigkeit beschreibt die systematische Abweichung des Mittelwerts vom wahren Wert, Präzision die Streuung wiederholter Messungen; die Auflösung ist die kleinste anzeigbare Änderung.",
+   "fehlvorstellung": "„Eine hohe Auflösung bedeutet eine hohe Genauigkeit.“"
+  },
+  {
+   "id": "rauschen",
+   "name": "Rauschen und Standardabweichung",
+   "linie": "schaetzung",
+   "vl": 7,
+   "abschnitt": 12,
+   "ebene": 2,
+   "code": false,
+   "erklaerung": "Zufällige Schwankungen einer Messreihe beschreiben Mittelwert und Standardabweichung σ; Mitteln senkt das Rauschen, aber nicht die systematische Abweichung.",
+   "fehlvorstellung": "„Mit genug Messungen verschwindet jeder Fehler.“"
+  },
+  {
+   "id": "querempf",
+   "name": "Querempfindlichkeit",
+   "linie": "wahrnehmung",
+   "vl": 7,
+   "abschnitt": 13,
+   "ebene": 2,
+   "code": false,
+   "erklaerung": "Der Messwert hängt auch von Größen ab, die nicht gemessen werden sollen – etwa die Temperatur beim Schall (331 → 349 m/s) oder beim Nullpunkt eines Gyroskops.",
+   "fehlvorstellung": "„Die Schallgeschwindigkeit ist konstant.“"
+  },
+  {
+   "id": "abtastung",
+   "name": "Abtastrate und Aliasing",
+   "linie": "wahrnehmung",
+   "vl": 7,
+   "abschnitt": 14,
+   "ebene": 1,
+   "code": false,
+   "erklaerung": "Ein Signal muss mit mehr als der doppelten Frequenz seiner schnellsten Änderung abgetastet werden, sonst erscheinen Scheinfrequenzen; header.stamp trägt den Messzeitpunkt, nicht die Empfangszeit.",
+   "fehlvorstellung": "„Eine Kamera mit 30 Bildern/s sieht jedes Blinken unter 30 Hz.“"
   },
   {
    "id": "imu",
    "name": "IMU",
    "linie": "wahrnehmung",
    "vl": 7,
-   "abschnitt": 8,
+   "abschnitt": 17,
    "ebene": 1,
    "code": false,
-   "erklaerung": "Eine IMU kombiniert Beschleunigungssensoren, Gyroskope und Magnetometer und misst je drei Achsen.",
+   "erklaerung": "Beschleunigungssensoren und Gyroskope (oft dazu ein Magnetometer) für je drei Achsen; beim TurtleBot auf dem OpenCR-Board, Topic /imu.",
    "fehlvorstellung": "„Das Magnetometer liefert auch in Innenräumen eine verlässliche Kursreferenz.“"
   },
   {
@@ -1504,76 +1554,98 @@
    "name": "Drift durch Integration",
    "linie": "schaetzung",
    "vl": 7,
-   "abschnitt": 8,
+   "abschnitt": 19,
+   "ebene": 1,
+   "code": false,
+   "erklaerung": "Ein kleiner konstanter Fehler (Bias) wächst durch Integration – bei der Drehrate linear, beim Weg aus der Beschleunigung quadratisch; Abhilfe: absolute Referenz und Fusion.",
+   "fehlvorstellung": "„Aus Beschleunigungsdaten lässt sich die Position dauerhaft genau aufintegrieren.“"
+  },
+  {
+   "id": "imumsg",
+   "name": "sensor_msgs/Imu",
+   "linie": "ros",
+   "vl": 7,
+   "abschnitt": 24,
+   "ebene": 2,
+   "code": true,
+   "erklaerung": "Orientierung als Quaternion, Drehrate und Beschleunigung, je mit Kovarianz; −1 im ersten Kovarianzwert heißt „nicht vorhanden“, lauter Nullen „unbekannt“.",
+   "fehlvorstellung": "„Die IMU misst die Orientierung direkt.“"
+  },
+  {
+   "id": "encoder",
+   "name": "Radencoder",
+   "linie": "wahrnehmung",
+   "vl": 7,
+   "abschnitt": 25,
    "ebene": 2,
    "code": false,
-   "erklaerung": "Integriert man Beschleunigung oder Drehrate auf, summieren sich Fehler zu Drift — Abhilfe schafft Fusion mit absoluten Sensoren.",
-   "fehlvorstellung": "„Aus Beschleunigungsdaten lässt sich die Position dauerhaft genau aufintegrieren.“"
+   "erklaerung": "Zählt Schritte je Radumdrehung (DYNAMIXEL: 4096 Ticks); zwei um 90° versetzte Kanäle liefern die Drehrichtung.",
+   "fehlvorstellung": "„Ein Encoder misst die Position des Roboters.“"
+  },
+  {
+   "id": "diffdrive",
+   "name": "Differentialantrieb",
+   "linie": "mathe",
+   "vl": 7,
+   "abschnitt": 28,
+   "ebene": 1,
+   "code": false,
+   "erklaerung": "Zwei unabhängig angetriebene Räder auf einer Achse; v = (v_R + v_L)/2, ω = (v_R − v_L)/L.",
+   "fehlvorstellung": "„Gleiche Radgeschwindigkeit links und rechts heißt immer geradeaus.“"
   },
   {
    "id": "odometrie",
    "name": "Odometrie",
-   "linie": "wahrnehmung",
+   "linie": "schaetzung",
    "vl": 7,
-   "abschnitt": 9,
+   "abschnitt": 27,
    "ebene": 1,
    "code": false,
-   "erklaerung": "Odometrie bestimmt die Bewegung aus Radumdrehungen, die Encoder photoelektrisch, magnetisch oder induktiv erfassen.",
-   "fehlvorstellung": null
+   "erklaerung": "Verfahren, kein eigener Sensor: summiert Weg (aus den Rädern) und Drehung (beim TurtleBot standardmäßig aus der IMU) zur Pose im Frame odom; ihre Fehler summieren sich zur Drift. Dasselbe Prinzip mit Kamerabildern heißt visuelle Odometrie.",
+   "fehlvorstellung": "„Rad-Odometrie liefert dauerhaft eine zuverlässige Position.“"
   },
   {
-   "id": "quadratur",
-   "name": "Zwei-Kanal-Encoder",
-   "linie": "wahrnehmung",
+   "id": "koppelnav",
+   "name": "Koppelnavigation",
+   "linie": "schaetzung",
    "vl": 7,
-   "abschnitt": 9,
+   "abschnitt": 27,
    "ebene": 2,
    "code": false,
-   "erklaerung": "Zwei um 90° phasenverschobene Kanäle ermöglichen Drehrichtungserkennung und eine höhere Auflösung.",
-   "fehlvorstellung": null
+   "erklaerung": "Weg aus den Rädern, Richtung aus einem Kreisel: Der TurtleBot-Treiber nimmt mit odometry.use_imu: true den Gierwinkel der IMU für /odom.",
+   "fehlvorstellung": "„Die Richtung in /odom kommt aus den Rädern.“"
+  },
+  {
+   "id": "odommsg",
+   "name": "nav_msgs/Odometry und Frame odom",
+   "linie": "ros",
+   "vl": 7,
+   "abschnitt": 31,
+   "ebene": 2,
+   "code": true,
+   "erklaerung": "/odom enthält Pose (im Frame odom) und Geschwindigkeit samt Kovarianz; dieselbe Schätzung erscheint als tf odom → base_footprint.",
+   "fehlvorstellung": "„/odom ist die wahre Position des Roboters in der Welt.“"
   },
   {
    "id": "tof",
    "name": "Laufzeitmessung",
    "linie": "wahrnehmung",
-   "vl": 7,
-   "abschnitt": 11,
+   "vl": 10,
+   "abschnitt": 0,
    "ebene": 2,
    "code": false,
-   "erklaerung": "Die Entfernung folgt aus der Echolaufzeit, d = ½·c·t; Mehrfachechos und Öffnungswinkel begrenzen die Messung.",
-   "fehlvorstellung": "„Die Schallgeschwindigkeit ist konstant, Ultraschall misst daher temperaturunabhängig.“"
+   "erklaerung": "Die Entfernung folgt aus der Laufzeit des Echos, d = ½·c·t; der RPLIDAR C1 misst so mit Licht (DTOF).",
+   "fehlvorstellung": "„Je genauer die Uhr, desto genauer jede Entfernung – unabhängig vom Ziel.“"
   },
   {
    "id": "triangulation",
    "name": "Triangulation",
    "linie": "wahrnehmung",
-   "vl": 7,
-   "abschnitt": 13,
+   "vl": 10,
+   "abschnitt": 0,
    "ebene": 2,
    "code": false,
-   "erklaerung": "Aus einer bekannten Basislinie zwischen Sender und Empfänger wird der Abstand geometrisch bestimmt, z. B. bei IR-Sensoren.",
-   "fehlvorstellung": null
-  },
-  {
-   "id": "gnss",
-   "name": "GNSS-Positionsbestimmung",
-   "linie": "wahrnehmung",
-   "vl": 7,
-   "abschnitt": 15,
-   "ebene": 2,
-   "code": false,
-   "erklaerung": "Pseudoranges zu mindestens vier Satelliten ergeben ein Gleichungssystem für Position und Empfänger-Uhrfehler.",
-   "fehlvorstellung": "„Für eine 3D-Position genügen drei Satelliten.“"
-  },
-  {
-   "id": "dop",
-   "name": "GNSS-Fehler & DOP",
-   "linie": "schaetzung",
-   "vl": 7,
-   "abschnitt": 16,
-   "ebene": 2,
-   "code": false,
-   "erklaerung": "Atmosphäre, Mehrwegeffekte und Satellitengeometrie (DOP) begrenzen die Genauigkeit; DGPS und SAPOS korrigieren.",
+   "erklaerung": "Aus einer bekannten Basislinie zwischen Sender und Empfänger wird der Abstand geometrisch bestimmt, z. B. bei IR-Sensoren und Stereokameras.",
    "fehlvorstellung": null
   },
   {
@@ -1641,6 +1713,17 @@
    "code": false,
    "erklaerung": "Gieren, Nicken und Rollen beschreiben 3D-Rotationen anschaulich, leiden aber unter Gimbal Lock und Mehrdeutigkeit.",
    "fehlvorstellung": "„Jede Orientierung hat genau ein Euler-Winkel-Tripel.“"
+  },
+  {
+   "id": "pose",
+   "name": "Pose",
+   "linie": "mathe",
+   "vl": 4,
+   "abschnitt": 5,
+   "ebene": 2,
+   "code": false,
+   "erklaerung": "Die Pose kombiniert Position und Orientierung – in 2D (x, y, θ), in 3D sechs Freiheitsgrade mit Quaternion als Orientierung.",
+   "fehlvorstellung": null
   },
   {
    "id": "quaternion",
@@ -2765,17 +2848,6 @@
    "fehlvorstellung": "„Kovarianz 0 bedeutet einen perfekten Sensor.“"
   },
   {
-   "id": "diffdrive",
-   "name": "Differentialantrieb",
-   "linie": "mathe",
-   "vl": 24,
-   "abschnitt": 4,
-   "ebene": 1,
-   "code": false,
-   "erklaerung": "Zwei unabhängig angetriebene Räder; die Kinematik verbindet Radgeschwindigkeiten mit v und ω.",
-   "fehlvorstellung": null
-  },
-  {
    "id": "nichtholonom",
    "name": "Nichtholonome Einschränkung",
    "linie": "mathe",
@@ -2785,17 +2857,6 @@
    "code": false,
    "erklaerung": "Ein Differentialantrieb kann nicht seitwärts fahren — wichtig beim Einparken.",
    "fehlvorstellung": "„Wer auf der Stelle drehen kann, kann jede Pose direkt anfahren.“"
-  },
-  {
-   "id": "radodometrie",
-   "name": "Rad-Odometrie",
-   "linie": "schaetzung",
-   "vl": 24,
-   "abschnitt": 7,
-   "ebene": 1,
-   "code": false,
-   "erklaerung": "Aus Encoder-Ticks und Kinematik aufintegrierte Pose; die Fehler summieren sich zur Drift.",
-   "fehlvorstellung": "„Rad-Odometrie liefert dauerhaft eine zuverlässige Position.“"
   },
   {
    "id": "regelung",
@@ -3138,6 +3199,86 @@
    "text": "leidet unter"
   },
   {
+   "von": "sensorparam",
+   "nach": "genauigkeit",
+   "text": "umfasst"
+  },
+  {
+   "von": "genauigkeit",
+   "nach": "rauschen",
+   "text": "zufälliger Anteil"
+  },
+  {
+   "von": "sensorparam",
+   "nach": "abtastung",
+   "text": "umfasst"
+  },
+  {
+   "von": "querempf",
+   "nach": "drift",
+   "text": "verschiebt den Bias"
+  },
+  {
+   "von": "imu",
+   "nach": "imumsg",
+   "text": "veröffentlicht als"
+  },
+  {
+   "von": "quaternion",
+   "nach": "imumsg",
+   "text": "Orientierung als"
+  },
+  {
+   "von": "encoder",
+   "nach": "odometrie",
+   "text": "liefert Ticks für"
+  },
+  {
+   "von": "odometrie",
+   "nach": "drift",
+   "text": "leidet unter"
+  },
+  {
+   "von": "imu",
+   "nach": "koppelnav",
+   "text": "liefert die Richtung"
+  },
+  {
+   "von": "odometrie",
+   "nach": "koppelnav",
+   "text": "liefert den Weg"
+  },
+  {
+   "von": "odometrie",
+   "nach": "odommsg",
+   "text": "veröffentlicht als"
+  },
+  {
+   "von": "odommsg",
+   "nach": "tftree",
+   "text": "liefert odom → base_footprint"
+  },
+  {
+   "von": "openloop",
+   "nach": "odometrie",
+   "text": "gemessen statt angenommen"
+  },
+  {
+   "von": "rauschen",
+   "nach": "normalverteilung",
+   "text": "beschrieben durch"
+  },
+  {
+   "von": "rauschen",
+   "nach": "kovarianzpraxis",
+   "text": "Grundlage für"
+  },
+  {
+   "von": "frameid",
+   "nach": "abtastung",
+   "text": "Header mit stamp"
+  },
+  {
    "von": "odometrie",
    "nach": "pose",
    "text": "schätzt"
@@ -3278,13 +3419,13 @@
    "text": "implementiert in"
   },
   {
-   "von": "radodometrie",
+   "von": "odometrie",
    "nach": "robotlocalization",
    "text": "Eingang für"
   },
   {
    "von": "diffdrive",
-   "nach": "radodometrie",
+   "nach": "odometrie",
    "text": "Kinematik für"
   },
   {
@@ -3418,11 +3559,6 @@
    "text": "gleiche Operation"
   },
   {
-   "von": "odometrie",
-   "nach": "radodometrie",
-   "text": "berechnet als"
-  },
-  {
    "von": "drift",
    "nach": "sensorfusion",
    "text": "motiviert"
@@ -3519,11 +3655,11 @@
     "verkettung",
     "tf2",
     "pose",
+    "diffdrive",
     "kmatrix",
     "homographie",
     "pc_transform",
-    "bbox3d",
-    "diffdrive"
+    "bbox3d"
    ],
    "weiter": false
   },
@@ -3550,6 +3686,8 @@
    "beschreibung": "Kein Sensor ist perfekt: von Sensorfehlern über Bayes zur fusionierten Pose.",
    "stationen": [
     "sensorparam",
+    "genauigkeit",
+    "rauschen",
     "drift",
     "sensorfusion",
     "bayesfilter",

@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>nano_imu_demo</name>
+  <version>0.1.1</version>
+  <description>Live-Demo VL 04 Sensorik: Firmware, ROS-Treiber und Verarbeitung (Bias, Integration, Drift) für den Arduino Nano 33 BLE Sense Rev2.</description>
+  <maintainer email="sebastian.zug@informatik.tu-freiberg.de">Sebastian Zug</maintainer>
+  <license>BSD-3-Clause</license>
+  <author>Sebastian Zug</author>
+  <author>Claude (Anthropic)</author>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>python3-serial</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

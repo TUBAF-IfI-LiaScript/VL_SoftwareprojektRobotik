@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude.ai & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.4.1
+version:  0.4.2
 language: de
 narrator: Deutsch Female
 
@@ -1103,8 +1103,8 @@ Bauen Sie die drei Pakete selbst nach, erst dann merken Sie, wo es hakt. Ihre RO
 
 ```text
 verkehrswelt_msgs/        TrafficLight.msg   (eigener Nachrichtentyp, CMake-Paket)
-lane_detection/           Knoten lane_detector     /camera/image_raw → /lane
-traffic_light_detection/  Knoten light_detector    /camera/image_raw → /traffic_light (TrafficLight)
+lane_detection/           Knoten lane_detector     /camera/image_compressed → /lane
+traffic_light_detection/  Knoten light_detector    /camera/image_compressed → /traffic_light (TrafficLight)
 driving/                  Knoten driver            /lane, /traffic_light, /scan → /cmd_vel
 verkehrswelt_bringup/     Launch-Datei, die alles zusammen mit dem TurtleBot startet
 ```

@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.3.1
+version:  0.3.2
 language: de
 narrator: Deutsch Female
 
@@ -102,7 +102,7 @@ Eine Koordinatenangabe ist ohne Bezugssystem wertlos. Der LiDAR misst ein Hinder
 <!-- data-type="none" -->
 | Frame         | Ursprung                         | Wofür?                                                    |
 | :------------ | :------------------------------- | :-------------------------------------------------------- |
-| `base_scan`   | Mitte des LiDAR                  | so liefert der Sensor seine Messungen                     |
+| `base_scan`   | Mitte des LiDAR                  | so liefert der Sensor seine Messungen (Laborroboter: Frame heißt `laser`, P 1) |
 | `base_link`   | Mitte des Roboters               | so plant das Fahrverhalten: „Hindernis 40 cm voraus“      |
 | `map`         | fester Punkt in der Verkehrswelt | so sind Kreuzungen, Parklücken und Ampeln eingetragen     |
 
@@ -946,7 +946,7 @@ Drei Fragen zur Selbstkontrolle: eine zur Verkettung und je eine zu den beiden U
 
 --------------------------------------------------------------------------------
 
-**🗺️ Nächster Halt:** VL 04 · Sensorik (Mi 2.12. · 11:30–13:00) – Sie wissen, was die Sensoren des TurtleBots messen und wo ihre Grenzen liegen. [Auf der Kurslandkarte ansehen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=01)
+**🗺️ Nächster Halt:** VL 04 · Sensorik + Odometrie (Mi 2.12. · 11:30–13:00) – Sie wissen, was die Sensoren Ihres TurtleBots messen, wie genau und wie oft – und warum seine Odometrie nach jeder Runde ein Stück danebenliegt. [Auf der Kurslandkarte ansehen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=01)
 
 **Außerdem bis dahin:** [Ü 2 · Erster Workspace](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=ue2) (Do 12.11. · 16:15–17:45) · [P 1 · TurtleBot + Bags](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=p1) (Mi 25.11. 11:30–13:00 + Do 26.11. 16:15–17:45)
 
