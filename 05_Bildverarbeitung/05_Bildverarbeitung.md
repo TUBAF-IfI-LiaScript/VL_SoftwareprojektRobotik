@@ -1,43 +1,41 @@
 <!--
 
-author:   Sebastian Zug & Claude.ai & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
+author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.0.4
+version:  0.4.3
 language: de
 narrator: Deutsch Female
 
-import: https://github.com/liascript/CodeRunner
-        https://raw.githubusercontent.com/liascript-templates/plantUML/master/README.md
-        https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/refs/heads/master/config.md
+import:  https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/refs/heads/master/config.md
+         https://raw.githubusercontent.com/liaTemplates/mermaid_template/master/README.md
 
 -->
 
 [![LiaScript](https://raw.githubusercontent.com/LiaScript/LiaScript/master/badges/course.svg)](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/refs/heads/master/05_Bildverarbeitung/05_Bildverarbeitung.md)
 
-# Bildverarbeitung GrundlagenRos2
+# Bildverarbeitung
 
 | Parameter            | Kursinformationen                                                                                                     |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | **Veranstaltung:**   | @config.lecture                                                                                                       |
 | **Semester**         | @config.semester                                                                                                      |
 | **Hochschule:**      | `Technische Universität Freiberg`                                                                                     |
-| **Inhalte:**         | `Grundlagen der Bildverarbeitung für mobile Roboter`                                                                  |
+| **Inhalte:**         | `Grundschema der Sensorverarbeitung, Kamera-Pipeline, fünf Fragen an den Kameratreiber, Bild als Matrix, Schwellwert, Kanten, Morphologie, Zusammenhangskomponenten, Formmerkmale, Ausgleichsgerade, Varianten vergleichen` |
 | **Link auf GitHub:** | https://github.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/blob/master/05_Bildverarbeitung/05_Bildverarbeitung.md |
 | **Autoren**          | @author                                                                                                               |
 
-![](https://media0.giphy.com/media/v1.Y2lkPTc5MGI3NjExanZtaHI3Z3ZtanpldjJqMWU1eGZ3dXdhNHhocGhmd2EwZmwxZ2J5YiZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/bCCnBFuk2JCkJcGwif/giphy.gif)
-
-
 --------------------------------------------------------------------------------
 
-**Zielstellung der heutigen Veranstaltung**
+**Zielstellung der heutigen Veranstaltung** — nach dieser Vorlesung können Sie
 
-+ Verständnis digitaler Bildrepräsentation und Farbräume
-+ Kennenlernen grundlegender Bildverarbeitungsoperationen
-+ Filterung und Rauschunterdrückung
-+ Kantenerkennung als Basis für Objektdetektion
-+ Einführung in Kameramodelle (Pinhole-Modell)
-+ Integration von Bildverarbeitung in ROS 2 mit OpenCV
++ die Verarbeitung von Encoder, IMU, Kamera und LiDAR demselben Grundschema aus sechs Stufen zuordnen und den Unterschied zwischen Zusammenfassen über die Zeit und über den Raum erklären,
++ der Laborkamera die fünf Treiberfragen aus VL 04 stellen und dieselben Fragen als Prüfraster an jede eigene Verarbeitungsstufe anlegen,
++ ein Kamerabild als NumPy-Array lesen: `CompressedImage` dekodieren, `shape` und `dtype` angeben, `bild[zeile, spalte]` und Ausschnitte `bild[z0:z1, s0:s1]` richtig einsetzen und von OpenCV-Punkten `(x, y) = (spalte, zeile)` und BGR unterscheiden,
++ ein Bild segmentieren – mit einem am Histogramm begründeten Schwellwert (Otsu) oder mit Kanten (Sobel, Canny) – und das Versagen beider bei Lichtwechsel, Schatten und Reflexen vorhersagen,
++ Erosion, Dilatation, Opening und Closing unterscheiden und die Kerngröße aus den Maßen der Fahrbahn begründen,
++ eine Maske in Zusammenhangskomponenten zerlegen, Formmerkmale (Fläche, Länge, Breite, Winkel über die Hauptachse) berechnen und eine eigene Einteilungsregel aufstellen und begründen,
++ durch die Pixel einer Linie eine Ausgleichsgerade legen und die Wirkung von Ausreißern abschätzen,
++ je Stufe der Pipeline Verfahren nach Stärken und Schwächen auswählen und Varianten mit Kontrollbild, Testfällen und einer Kennzahl vergleichen.
 
 <!-- kurslandkarte:knopf-start -->
 
@@ -47,1599 +45,1683 @@ import: https://github.com/liascript/CodeRunner
 
 --------------------------------------------------------------------------------
 
-## Motivation: Warum Bildverarbeitung in der Robotik?
+<!-- kurslandkarte:wo-start -->
+
+## Wo stehen wir?
 
     --{{0}}--
-Willkommen zur sechsten Vorlesung! Bisher haben wir verschiedene Sensoren kennengelernt – von der Odometrie über IMU bis hin zu Lidar und GPS. Heute fokussieren wir uns auf einen der informationsreichsten Sensoren: die Kamera. Kameras liefern uns nicht nur Distanzinformationen, sondern auch Farbe, Textur und semantische Informationen über unsere Umgebung.
+Kurz zur Orientierung. Wir sind in Block 2, Termin 9 von 32. Sie lernen je Stufe der Kamera-Pipeline mehrere Verfahren kennen und vergleichen Varianten an Testfällen – die Bausteine Ihrer eigenen Spurerkennung. Neu sind heute: Grundschema der Sensorverarbeitung, Schwellwertoperation, Morphologische Operationen, Zusammenhangskomponenten, Formmerkmale, Ausgleichsgerade.
 
-![](https://github.com/SebastianZug/PythonCourse_2023/raw/main/images/Roboter_Bauschild.png)
-![](https://github.com/SebastianZug/PythonCourse_2023/raw/main/images/Roboter_Engstelle.png)
-![](https://github.com/SebastianZug/PythonCourse_2023/raw/main/images/Roboter_Haustuer.png)
+**Ziel im Projekt:** Sie lernen je Stufe der Kamera-Pipeline mehrere Verfahren kennen und vergleichen Varianten an Testfällen – die Bausteine Ihrer eigenen Spurerkennung.
 
-### Kameras als Sensoren in der Roboterarchitektur
-
-```ascii
-                    Statusmeldungen
-     Nutzereingaben  ^
-                 |   |
-Befehle          v   |
-            +-----------------------+
-            | Handlungsplanung      |  "Strategie"
-            +-----------------------+
-                 |   ^      | | |       Folge von Aktionen
-                 v   |      v v v
-            +-----------------------+
-            | Ausführung            |  "Taktik"
-            +-----------------------+
-                     ^      | | |       Geplante Trajektorie,
-Status               |      v v v       Verhalten
-            +-----------------------+
-            | Reaktive Überwachung  |  "Ausführung"
-            +-----------------------+
-Kamera-         ^ ^ ^       | | |       Steuerbefehle an den
-bilder          | | |       v v v       Aktuator
-            +----------+ +----------+
-            | Kamera   | | Aktoren  |
-            +----------+ +----------+
-                  ^           |
-                  |           v
-            .-----------------------.
-            | Umgebung              |
-            .-----------------------.                                                    .
-```
-
-    --{{0}}--
-Kamerabilder müssen verarbeitet werden, bevor sie für Regelung und Planung nutzbar sind. Diese Verarbeitungskette – von Rohbildern zu extrahierten Features – ist das Thema dieser Vorlesung.
-
-### Was macht Bildverarbeitung komplex?
-
-**Herausforderungen bei der visuellen Wahrnehmung**
-
-+ **Hohe Datenrate**: Eine VGA-Kamera (640×480 Pixel) bei 30 fps erzeugt ~27 MB/s
-+ **Beleuchtungsvarianz**: Sonnenlicht vs. künstliches Licht, Schatten, Reflexionen
-+ **Perspektive und Verzerrung**: 3D-Welt → 2D-Bild, Objekte erscheinen unterschiedlich groß
-+ **Rauschen**: Sensorrauschen, insbesondere bei schlechten Lichtverhältnissen
-+ **Echtzeitanforderungen**: Roboter müssen schnell reagieren (< 100 ms)
-+ **Dynamische Umgebung**: Bewegte Objekte, wechselnde Szenen
-
-> **Beispiel**: Autonome Fahrzeuge müssen Fußgänger, Verkehrsschilder und andere Fahrzeuge in Echtzeit erkennen – bei Tag, Nacht, Regen und Gegenlicht!
-
-> Beispielvideo - Roboter in Freiberg
-
-### Anwendungen in der mobilen Robotik
-
-
-| Anwendung                  | Bildverarbeitungstechnik                          | Beispiel                                |
-| -------------------------- | ------------------------------------------------- | --------------------------------------- |
-| **Hinderniserkennung**     | Kantendetektion, Disparitätskarten                | Roboter weicht Objekten aus             |
-| **Objekterkennung**        | Feature-Extraktion, Deep Learning                 | Erkennung von Personen, Tieren, Autos   |
-| **Spurhaltung**            | Linienerkennung (Hough-Transformation)            | Line-Following Roboter                  |
-| **Verkehrszeichenerkennung** | Farb- und Formanalyse, CNN                      | Autonome Fahrzeuge                      |
-| **Visuelle Odometrie**     | Feature-Tracking über Bildsequenzen               | SLAM (Simultaneous Localization and Mapping) |
-| **Landmarken-Navigation**  | Template Matching, QR-Codes, ArUco-Marker         | Roboter navigiert zu bekannten Zielen   |
-
-## Blick nach vorn - Bilder in ROS2
-
-Schauen wir uns mal die Bilddatenstruktur in ROS2 an. Hier das Message-Format für Bilder in ROS2:
-
-https://docs.ros2.org/foxy/api/sensor_msgs/msg/Image.html
-
-```bash
-# This message contains an uncompressed image
-# (0, 0) is at top-left corner of image
-#std_msgs/Header header # Header timestamp should be acquisition time of image
-# # Header frame_id should be optical frame of camera
-# # origin of frame should be optical center of cameara
-# # +x should point to the right in the image
-# # +y should point down in the image
-# # +z should point into to plane of the image
-# # If the frame_id here and the frame_id of the CameraInfo
-# # message associated with the image conflict
-# # the behavior is undefined
-#uint32 height # image height, that is, number of rows
-#uint32 width # image width, that is, number of columns
-# The legal values for encoding are in file src/image_encodings.cpp
-# If you want to standardize a new string format, join
-# ros-users@lists.ros.org and send an email proposing a new encoding.
-#string encoding # Encoding of pixels -- channel meaning, ordering, size
-# # taken from the list of strings in include/sensor_msgs/image_encodings.hpp
-#uint8 is_bigendian # is this data bigendian?
-#uint32 step # Full row length in bytes
-#uint8[] data # actual matrix data, size is (step * rows)
-
-std_msgs/msg/Header header
-uint32 height
-uint32 width
-string encoding
-uint8 is_bigendian
-uint32 step
-uint8[] data
-```
-
-Welche Bedeutung haben die einzelnen Felder?
-
-Und wie wenden wir das Ganze an?
-
-```
-sudo apt install ros-${ROS_DISTRO}-v4l2-camera
-sudo apt install v4l-utils 
-v4l2-ctl --list-devices
-```
-
-```
-ros2 run v4l2_camera v4l2_camera_node --ros-args -p video_device:=/dev/video0
-```
-
-```
-ros2 topic echo /image_raw
-ros2 topic info /image_raw
-ros2 topic hz /image_raw
-```
-
-Der Bilddatenstrom kann mit `rqt_image_view` oder `rviz2` visualisiert werden.
-
-```
-ros2 run rqt_image_view rqt_image_view
-```
-
-> Bisweilen ist das Ganze etwas wackelig – je nach Kamera und Treiber. Hier hilft dann eine sorgfältige Treiberwahl und ggf. Anpassung der Parameter im `v4l2_camera_node`.
-
-> Lassen Sie uns die Charakteristik eines Bildes näher betrachten und ableiten, wie wir am Ende der Veranstaltung eine Gesichtserkennung in ROS2 implementieren können.
->
-> - Bilddarstellung 
-> - Farbräume
-> - Grundlegende Bildoperationen
-> - Bilder unter ROS2 mit OpenCV verarbeiten
-
-## Grundlagen digitaler Bilder
-
-![](https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExcGd3NWlkOWE2NTN5eTBrZjduazE4dHhnZ2lxamdlaWZsMDlnMDB6ciZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/ygBGHvi5LRq4ziQ0EB/giphy.gif)
-
-### Was ist ein Bild?
-
-                  {{0-1}}
-*******************************************************************************
-
-**Der Weg vom Licht zum Pixel:**
-
-```ascii
-1. Licht fällt auf Kamera    2. Sensor-Array        3. Digitales Bild
-   (kontinuierlich)              (diskret)               (Matrix)
-
-        ☀️                    ┌─┬─┬─┬─┬─┐           Array[5][3]
-        │                     │ │ │ │ │ │           10  20  30  40  50
-        ↓                     ├─┼─┼─┼─┼─┤           15  25  35  45  55
-   ╔════════╗                 │ │ │ │ │ │    →      20  30  40  50  60
-   ║ Linsen ║          →      ├─┼─┼─┼─┼─┤
-   ╚════════╝                 │ │ │ │ │ │
-                              └─┴─┴─┴─┴─┘
-                              Photozellen                                                                      .
-```
-
-**Zwei fundamentale Schritte:**
-
-1. **Räumliche Diskretisierung (Sampling)**: Kontinuierliche Szene → Pixelgitter
-   - Auflösung bestimmt, wie viele Pixel (z.B. 640×480)
-   - Je höher die Auflösung, desto mehr Details
-
-2. **Quantisierung**: Analog-Digital-Wandlung der Helligkeit
-   - Typisch: 8 Bit → 256 Helligkeitsstufen (0–255)
-   - Je mehr Bit, desto feiner die Abstufungen
-
-Ein Bild ist eine 2D-Matrix von **Pixeln** (Picture Elements). Jeder Pixel hat:
-
-+ **Position**: Koordinaten (x, y) im Bild
-+ **Intensität/Farbe**: Ein oder mehrere Zahlenwerte
-
-*******************************************************************************
-
-                  {{1-2}}
-*******************************************************************************
-
-**Was bedeutet "Auflösung" in der Praxis?**
-
-> Je größer die Auflösung, desto mehr Details können erfasst werden – aber auch desto mehr Daten müssen verarbeitet werden!
+**Block 2 · Sensorgrundlagen** – Termin 9 von 32, heute farbig markiert
 
 <!-- data-type="none" -->
-| Auflösung | Pixel       | Graustufenbild | RGB-Bild  | Typische Anwendung        |
-| --------- | ----------- | -------------- | --------- | ------------------------- |
-| QVGA      | 320 × 240   | $~75$ KB       | $~225 KB  | Embedded Systems          |
-| VGA       | 640 × 480   | $~300$ KB      | $~900 KB  | Webcams, einfache Roboter |
-| HD (720p) | 1280 × 720  | $~900$ KB      | $~2.7$ MB | Action-Kameras            |
-| Full HD   | 1920 × 1080 | $~2$ MB        | $~6 MB    | Hochwertige Kameras       |
-| 4K        | 3840 × 2160 | $~8$ MB        | $~24 MB   | High-End-Anwendungen      |
+| Woche | Vorlesung | Übung | Praktikum |
+| :-- | :-- | :-- | :-- |
+| KW 49 · 30.11.–4.12. | [VL 04 Sensorik + Odometrie](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/04_Sensorik/04_Sensorik.md) · Mi 2.12. |  |  |
+| **KW 50 · 7.–11.12.**<!-- style="background-color: rgba(255, 166, 0, 0.35); padding: 2px 6px; border-radius: 4px;" --> | **[VL 05 Bildverarbeitung](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/05_Bildverarbeitung.md)**<!-- style="background-color: rgba(255, 166, 0, 0.35); padding: 2px 6px; border-radius: 4px;" --> · Mi 9.12.<br>[VL 06 Kamera + Draufsicht](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/06_Kamera/06_Kamera.md) · Do 10.12. |  |  |
+| KW 51 · 14.–18.12. | [VL 07 LiDAR](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/07_LiDAR/07_LiDAR.md) · Mi 16.12. |  |  |
+| KW 1 · 4.–8.1. |  | Ü 3 Sensordaten prüfen & visualisieren · Mi 6.1.<br>Ü 4 Kameradaten · Do 7.1. |  |
+| KW 2 · 11.–15.1. |  |  | P 2 Bildkorrektur · Mi 13.1. |
+| KW 3 · 18.–22.1. |  |  | P 3 Spurerkennung · Mi 20.1. |
 
-**Datenrate bei 30 fps (Full HD RGB):**
+- **Sie brauchen:** [Publisher/Subscriber-API](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=pubsub) (VL 01) · [Topics des TurtleBot](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=tbtopics) (VL 01) · [QoS-Verträglichkeit](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=qoscompat) (VL 03) · [Header & frame\_id](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=frameid) (VL 03) · [ros2 bag](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=rosbag) (Ü 2) · [Abtastrate und Aliasing](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=abtastung) (VL 04)
+- **Heute neu:** [Grundschema der Sensorverarbeitung](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=sensorpipeline) · [Schwellwertoperation](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=thresholding) · [Morphologische Operationen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=morphologie) · [Zusammenhangskomponenten](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=komponenten) · [Formmerkmale](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=formmerkmale) · [Ausgleichsgerade](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=ausgleichsgerade)
 
-$$
-\text{Datenrate} = 1920 \times 1080 \times 3 \times 30 \text{ fps} \approx 186 \text{ MB/s}
-$$
+> [!TIP]
+> **Tipp – Kurslandkarte:** [Ganze Kurslandkarte öffnen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=05) – dort finden Sie jeden Begriff mit Erklärung, typischer Stolperfalle, Link auf die passende Folie und die roten Fäden durch die Veranstaltung.
 
-> Für Echtzeitverarbeitung ist oft eine Reduzierung der Auflösung oder Kompression notwendig!
+<!-- kurslandkarte:wo-ende -->
 
+**Heute zuerst:** der Rest der Odometrie aus [VL 04](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/04_Sensorik/04_Sensorik.md) – die Folien bleiben dort.
 
-**Trade-off für Robotik:**
+## Ein Grundschema für jeden Sensor
 
-| Auflösung             | Vorteile                                 | Nachteile                 | Robotik-Anwendung             |
-| --------------------- | ---------------------------------------- | ------------------------- | ----------------------------- |
-| **Niedrig (320×240)** | Schnelle Verarbeitung<br> Wenig Speicher | Wenig Details             | Line-Following, Farberkennung |
-| **Mittel (640×480)**  | Guter Kompromiss                         | Moderater Aufwand         | Navigation, Objekterkennung   |
-| **Hoch (1920×1080+)** | Viele Details<br> Präzise Messungen      | Langsam<br> Viel Speicher | Inspektion, Vermessung        |
-
-> **Faustregel**: Nutze die **niedrigste Auflösung**, die für deine Aufgabe ausreicht! Diese Festlegung ist in der Praxis aber nicht einfach und erfordert Erfahrung.
-
-
-*******************************************************************************
-
-                  {{2-3}}
-*******************************************************************************
-
-**Achtung**: Bildkoordinaten ≠ mathematische Koordinaten!
-
-```ascii
-Mathematisches System        Bildverarbeitungs-System (Standard)
-
-        y ^                           → x
-          |                     0───────────────>
-          |                     │ (0,0)  (1,0)
-          |                     │
-  ────────┼────────> x          │ (0,1)  (1,1)
-          |                     v
-          |                     y
-    (0,0) |                                                                            .
+```mermaid @mermaid
+flowchart LR
+  G1["1 Messen<br/>Treiber, 5 Fragen"] --> G2["2 Korrigieren<br/>Kalibrierung"]
+  G2 --> G3["3 Einheit<br/>und Frame"]
+  G3 --> G4["4 Filtern,<br/>auswählen"]
+  G4 --> G5["5 Zusammenfassen,<br/>Modell"]
+  G5 --> G6["6 Größe für<br/>den Roboter"]
+  P["Prüfen: Kontrollbild,<br/>Testfälle, 5 Fragen je Stufe"] -.-> G4
+  P -.-> G5
+  P -.-> G6
 ```
 
-**Warum?** Historisch: Elektronenstrahl-Röhren zeichneten von oben nach unten!
+<!-- data-type="none" -->
+| Stufe | Encoder (VL 04) | IMU (VL 04) | Kamera (VL 05/06) | LiDAR (VL 07) |
+| :---- | :-------------- | :---------- | :---------------- | :------------ |
+| 1 Messen | Radwinkel | Drehrate, Beschleunigung | Aufnahme | Scan lesen |
+| 2 Korrigieren | Radradius, Spurweite | Bias, Skalierung | Entzerren | Montage, ungültige Werte |
+| 3 Einheit, Frame | $v$, $\omega$ in `base_link` | `imu_link` → `base_link` | Draufsicht | Polar → kartesisch |
+| 4 Filtern | – | Tiefpass | Segmentieren, Bereinigen | Filtern |
+| 5 Modell | Integration zur Pose | Integration zum Winkel | Komponenten, Linie | Segmente, Merkmale |
+| 6 Ergebnis | `/odom` | Orientierung | Lage in der Spur | Hindernis |
 
-**Konsequenzen für Code:**
-
-```python
-# Pixel oben links
-top_left = image[0, 0]
-
-# Pixel unten rechts (für 100×100 Bild)
-bottom_right = image[99, 99]
-
-# ⚠️ Häufiger Fehler: Verwechslung von Bild-Koordinaten (x, y) und Array-Index [Zeile, Spalte]!
-x, y = 50, 30  # Position im Bild: x=50 (horizontal), y=30 (vertikal)
-
-pixel = image[x, y]  # FALSCH! (liest Zeile 50, Spalte 30 statt Zeile 30, Spalte 50)
-pixel = image[y, x]  # RICHTIG! (liest Zeile 30, Spalte 50)
-
-# Merkhilfe: Array-Index ist [Zeile, Spalte], also [y-Koordinate, x-Koordinate]
-```
-
-> **Faustregel**: `image[y, x]` statt `image[x, y]` – weil Arrays `[Zeile, Spalte]` verwenden!
-
-*******************************************************************************
-
-                         {{3-4}}
-**************************************************
-
-Das folgende Beispiel zeigt die Generierung eines einfachen Graustufenbildes mit NumPy und OpenCV.
-
-**Graustufenbilder** haben einen Helligkeitswert pro Pixel:
-
-+ Typisch: 8 Bit pro Pixel → Wertebereich 0–255
-+ 0 = Schwarz, 255 = Weiß
-+ Dateigröße: Breite × Höhe × 1 Byte
-
-```python   gray_image.py
-import numpy as np
-import cv2
-
-# Erzeuge ein 100x100 Graustufenbild
-gray_image = np.ones((100, 100), dtype=np.uint8) * 255
-gray_image[25:75, 25:75] = 128  # Graues Quadrat in der Mitte
-
-print(f"Bildgröße: {gray_image.shape}")  # (100, 100)
-print(f"Datentyp: {gray_image.dtype}")   # uint8
-print(f"Wertebereich: {gray_image.min()} - {gray_image.max()}")
-
-cv2.imwrite('gray_image.png', gray_image)
-```
-@LIA.python3
-
-
-**************************************************
-
-                         {{4-5}}
-**************************************************
-
-**RGB-Farbbilder** haben drei Kanäle (Rot, Grün, Blau):
-
-+ Typisch: 3 × 8 Bit = 24 Bit pro Pixel
-+ Jeder Kanal: 0–255
-+ Dateigröße: Breite × Höhe × 3 Bytes
-
-```ascii
-        Red Channel       Green Channel      Blue Channel
-         (0-255)            (0-255)            (0-255)
-    +----------------+  +----------------+  +----------------+
-    | 255 200 150 ...|  | 100  80  60 ...|  |  50  30  20 ...|
-    | 200 180 140 ...|  |  90  70  50 ...|  |  40  25  15 ...|
-    | ...            |  | ...            |  | ...            |
-    +----------------+  +----------------+  +----------------+
-
-                        Kombiniert zu RGB-Bild
-                     (Höhe × Breite × 3 Kanäle)
-```
-
-```python     color_image.py
-# RGB-Bild in OpenCV (Achtung: OpenCV nutzt BGR!)
-color_image = cv2.imread('image.jpg')  # Lädt als BGR
-print(color_image.shape)  # z.B. (480, 640, 3) = Höhe × Breite × Kanäle<!-- style-->
-
-# Konvertierung BGR → RGB
-rgb_image = cv2.cvtColor(color_image, cv2.COLOR_BGR2RGB)
-cv2.imwrite('gray_image.png', color_image)
-```
-
-> **Wichtig**: OpenCV verwendet standardmäßig **BGR** statt RGB! Grund: historische Konvention.
-
-*************************************************************************
-
-### Farbräume
+    {{1}}
++ Encoder, IMU: Stufe 5 **integriert** über die Zeit (summiert Schritte) – daher die Drift
++ Kamera, LiDAR: Stufe 5 fasst über den **Raum** zusammen, je Bild bzw. Scan
++ eine Stufe darf leer bleiben – wenn Sie das bewusst entscheiden
 
     --{{0}}--
-Farbräume definieren, wie Farbinformationen repräsentiert werden. Die Wahl des richtigen Farbraums kann die Bildverarbeitung erheblich vereinfachen.
+Bevor wir zur Kamera kommen, ein Schritt zurück. Was wir mit der Odometrie gemacht haben, war schon eine Verarbeitungskette: Der Treiber misst Radwinkel, mit Radradius und Spurweite wird daraus eine Geschwindigkeit im Frame des Roboters, die Integration fasst sie zur Pose zusammen, und heraus kommt odom. Dasselbe Grundschema hat jeder Sensor, den wir behandeln: messen, korrigieren, in Einheit und Frame des Roboters bringen, filtern, zu einem Modell zusammenfassen und daraus eine Größe ableiten, mit der der Roboter etwas anfangen kann. Quer dazu steht das Prüfen. Die Kamera unterteilt diese Stufen heute und morgen feiner, der LiDAR in VL 07 ebenso. Die Tabelle ist Ihre Landkarte für die nächsten drei Vorlesungen.
 
-                  {{0-1}}
-*******************************************************************************
+    --{{1}}--
+Zwei Unterschiede sollten Sie im Kopf behalten. Bei Encoder und IMU fasst Stufe fünf Werte über die Zeit zusammen, und zwar durch Aufsummieren von Schritten, also Integration. Darum wachsen dort Fehler, das war die Drift. Mitteln über die Zeit wäre etwas anderes, das macht Rauschen kleiner, wie in VL 04. Bei Kamera und LiDAR fasst Stufe fünf die Pixel oder Punkte eines einzigen Bilds oder Scans zusammen. Ein Fehler bleibt dann in diesem Bild und wächst nicht weiter. Und manche Stufen sind fast leer: Den Radwinkel filtert beim Encoder niemand. Das ist in Ordnung, solange es eine Entscheidung ist und kein Versehen.
 
-RGB Farbraum
-===========================
+## Leitfrage: Welche Pixel gehören zur Mittellinie?
 
-**RGB (Red, Green, Blue)** – der Standard-Farbraum für Kameras und Displays
+**Frage an Sie:** Alle Linien sind gleich weiß. Woran erkennt Ihr Programm, welche Pixel zur Mittellinie gehören?
 
-![Farbraumwürfel](https://upload.wikimedia.org/wikipedia/commons/0/03/RGB_farbwuerfel.jpg "RGB Farbraumwürfel CC BY-SA 3.0, https://commons.wikimedia.org/w/index.php?curid=13754")
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
 
-**Eigenschaften:**
+<div style="flex: 1; min-width: 280px;">
 
-+ ✅ Intuitiv für Displays und Kameras
-+ ✅ Direkt von Hardware unterstützt
-+ ❌ Nicht intuitiv für Farbauswahl (z.B. "hellblau"?)
-+ ❌ Empfindlich gegenüber Beleuchtungsänderungen
+![Kamerabild schräg nach vorn auf eine Fahrbahn: rechte Randlinie zum Bildrand hin gebogen, gestrichelte Mittellinie, deren Striche nach oben kleiner werden, quer eine Haltelinie, ein Lichtreflex, ein großes Papierschnipsel unten und Staubkörner](images/szene_roh.png "Was die Kamera liefert: Rohbild, 480 Zeilen × 640 Spalten (erzeugt, Kamera wie in VL 06, P 2 und P 3).")
 
-```python
-# RGB-Wert für verschiedene Farben
-red   = (255, 0, 0)
-green = (0, 255, 0)
-blue  = (0, 0, 255)
-yellow = (255, 255, 0)  # Rot + Grün
-white = (255, 255, 255)
-black = (0, 0, 0)
-```
+</div>
 
-*******************************************************************************
+<div style="flex: 1; min-width: 280px;">
 
+![Draufsicht derselben Fahrbahn: zwei durchgezogene Randlinien, gestrichelte Mittellinie, eine Haltelinie quer, ein heller Lichtreflex, ein Papierschnipsel und Staubkörner auf dunklem Boden](images/szene_draufsicht.png "Woran wir heute rechnen: dieselbe Szene als Draufsicht, 200 Zeilen × 280 Spalten, 1 px = 2,5 mm (erzeugt; idealisiert, die echte Kamera sieht nah am Roboter nur einen schmalen Streifen).")
 
-                  {{1-2}}
-*******************************************************************************
+</div>
 
-HSV Farbraum
-===========================
-
-**HSV (Hue, Saturation, Value)** – intuitiver Farbraum für Objekterkennung
-
-+ **Hue (Farbton)**: 0–179° (in OpenCV: 0–179 statt 0–360)
-+ **Saturation (Sättigung)**: 0–255 (0 = Grau, 255 = reine Farbe)
-+ **Value (Helligkeit)**: 0–255 (0 = Schwarz, 255 = hell)
-
-![](https://upload.wikimedia.org/wikipedia/commons/e/ea/HSV_cone.png "HSV Farbraum von `(3ucky(3all` - Uploaded to en:File:HSV cone.png, CC BY-SA 3.0, https://commons.wikimedia.org/w/index.php?curid=943857")<!-- style="width: 50%;"-->
-
-
-**Vorteile für Robotik:**
-
-+ ✅ Trennung von Farbe (Hue) und Helligkeit (Value)
-+ ✅ Robuster gegenüber Beleuchtungsänderungen
-+ ✅ Ideal für farbbasierte Objekterkennung
-
-**Beispiel: Erkennung eines roten Balls**
-
-
-![](https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/HueScale.svg/2560px-HueScale.svg.png "Farbtonskala Von Kalan - Eigenes Werk, Gemeinfrei, https://commons.wikimedia.org/w/index.php?curid=1609109")<!-- style="width: 30%;"-->
-
-
-
-
-```python
-import cv2
-import numpy as np
-
-# Bild einlesen und zu HSV konvertieren
-image = cv2.imread('ball.jpg')
-hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
-
-# Rot hat zwei Bereiche im Farbkreis (0-10° und 170-180°)
-# Format: [Hue (Farbton), Saturation (Sättigung), Value (Helligkeit)]
-
-# Bereich 1: Rot am Anfang des Farbkreises (0-10°)
-lower_red1 = np.array([0, 100, 100])    # Minimums: H=0°, S=100, V=100
-upper_red1 = np.array([10, 255, 255])   # Maximums: H=10°, S=255, V=255
-
-# Bereich 2: Rot am Ende des Farbkreises (170-180°)
-lower_red2 = np.array([170, 100, 100])
-upper_red2 = np.array([180, 255, 255])
-
-# Masken erstellen
-mask1 = cv2.inRange(hsv, lower_red1, upper_red1)
-mask2 = cv2.inRange(hsv, lower_red2, upper_red2)
-mask = cv2.bitwise_or(mask1, mask2)
-
-# Rote Bereiche im Bild finden
-result = cv2.bitwise_and(image, image, mask=mask)
-```
-
-**Wie funktioniert die Erkennung?**
-
-Die Tabelle zeigt, welche Rottöne erkannt werden und warum:
-
-| Farbe             | Hue  | Saturation | Value | Wird erkannt?                              |
-| ----------------- | ---- | ---------- | ----- | ------------------------------------------ |
-| Kräftiges Rot     | 5°   | 200        | 200   | ✅ Ja (Bereich 1: 0-10°, S≥100, V≥100)     |
-| Dunkles Rot       | 175° | 150        | 80    | ❌ Nein (Value < 100, zu dunkel)           |
-| Rosa (helles Rot) | 0°   | 50         | 255   | ❌ Nein (Saturation < 100, zu wenig Farbe) |
-| Leuchtendes Rot   | 2°   | 255        | 255   | ✅ Ja (Bereich 1: perfektes Rot)           |
-| Orange            | 15°  | 200        | 200   | ❌ Nein (Hue > 10°, außerhalb Bereich)     |
-
-> **Warum zwei Bereiche?** Rot liegt an beiden Enden des Farbkreises (0° und 180°). Daher benötigen wir zwei Masken, die mit `bitwise_or` kombiniert werden.
-
-*******************************************************************************
-
-                  {{2-3}}
-*******************************************************************************
-
-Vergleich: RGB vs. HSV
-===========================
-
-| Eigenschaft            | RGB                          | HSV                               |
-| ---------------------- | ---------------------------- | --------------------------------- |
-| **Intuitivität**       | Schwierig für Menschen       | Intuitiv (Farbton, Sättigung)     |
-| **Beleuchtungsrobustheit** | Empfindlich              | Robuster (H unabhängig von V)     |
-| **Farbsegmentierung**  | Kompliziert                  | Einfach (nur H-Kanal prüfen)      |
-| **Hardware-Unterstützung** | Nativ                    | Konvertierung notwendig           |
-| **Rechenaufwand**      | Gering                       | Konvertierung erforderlich        |
-| **Anwendung Robotik**  | Grundlegende Operationen     | Objekterkennung nach Farbe        |
-
-**Faustregel:**
-
-+ **RGB**: Wenn Farbe nicht wichtig ist oder Rechenleistung begrenzt
-+ **HSV**: Wenn Objekte nach Farbe erkannt werden sollen
-
-*******************************************************************************
-
-                  {{3-4}}
-*******************************************************************************
-
-Graustufenkonvertierung
-===========================
-
-Oft ist Farbe nicht notwendig → Konvertierung zu Graustufen spart Speicher und Rechenzeit
-
-**Methode 1: Einfacher Durchschnitt** (nicht empfohlen)
-
-$$
-\text{Gray} = \frac{R + G + B}{3}
-$$
-
-**Methode 2: Gewichteter Durchschnitt** (Standard)
-
-$$
-\text{Gray} = 0.299 \cdot R + 0.587 \cdot G + 0.114 \cdot B
-$$
-
-> Gewichtung reflektiert die menschliche Wahrnehmung: Grün erscheint uns heller als Blau
-
-```python -loadImage.py 
-import cv2
-import numpy as np
-
-import urllib.request
-
-def load_image_from_url(url):
-    resp = urllib.request.urlopen(url)
-    image_data = resp.read()
-    image_array = np.asarray(bytearray(image_data), dtype=np.uint8)
-    image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
-    return image
-```
-```python grayscale.py
-import cv2
-import numpy as np
-from loadImage import load_image_from_url
-
-image = load_image_from_url('https://r4r.informatik.tu-freiberg.de/content/images/size/w960/2022/08/karl_kegel_bau1.jpg')
-
-# OpenCV Graustufenkonvertierung
-gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-
-# Oder manuell (weniger effizient):
-gray_manual = 0.299 * image[:,:,2] + 0.587 * image[:,:,1] + 0.114 * image[:,:,0]
-
-cv2.imwrite('gray_image.png', gray)
-cv2.imwrite('gray_image_manual.png', gray_manual)
-```
-@LIA.eval(`["loadImage.py", "main.py"]`, `none`, `python3 main.py`, `*`)
-
-
-**Vorteile Graustufen:**
-
-+ ⚡ 3× weniger Speicher
-+ ⚡ Schnellere Verarbeitung
-+ ✅ Ausreichend für viele Algorithmen (Kantenerkennung, optischer Fluss)
-
-*******************************************************************************
-
-
-## Grundlegende Bildoperationen
-
-Bevor wir komplexe Algorithmen anwenden, schauen wir uns grundlegende Operationen an, die das Fundament der Bildverarbeitung bilden. Diese können sich auf einzelne Pixel, Pixelgruppen oder das gesamte Bild beziehen.
-
-### Punktoperationen
-
-**Punktoperationen** verändern jeden Pixel unabhängig von seinen Nachbarn
-
-**1. Helligkeitsanpassung**
-
-$$
-I_{\text{out}}(x,y) = I_{\text{in}}(x,y) + \text{offset}
-$$
-
-Addition verschiebt alle Werte gleichmäßig in Richtung des Weißen (255).
-
-**2. Kontrastanpassung**
-
-$$
-I_{\text{out}}(x,y) = \alpha \cdot I_{\text{in}}(x,y)
-$$
-
-Addition verschiebt alle Werte gleichmäßig, verändert aber nicht den Abstand!
-
-**3. Invertierung**
-
-$$
-I_{\text{out}}(x,y) = 255 - I_{\text{in}}(x,y)
-$$
-
-
-```python -loadImage.py 
-import cv2
-import numpy as np
-
-import urllib.request
-
-def load_image_from_url(url):
-    resp = urllib.request.urlopen(url)
-    image_data = resp.read()
-    image_array = np.asarray(bytearray(image_data), dtype=np.uint8)
-    image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
-    return image
-```
-```python pixelanpassung.py
-import cv2
-import numpy as np
-from loadImage import load_image_from_url
-
-image = load_image_from_url('https://r4r.informatik.tu-freiberg.de/content/images/size/w960/2022/08/karl_kegel_bau1.jpg')
-
-brighter = cv2.add(image, 50)  # Automatische Sättigung bei 255
-brighter_np = np.clip(image + 50, 0, 255).astype(np.uint8)
-inverted = cv2.bitwise_not(image)
-
-cv2.imwrite('gray_image.png', image)
-cv2.imwrite('gray_image_processed.png', inverted)
-```
-@LIA.eval(`["loadImage.py", "main.py"]`, `none`, `python3 main.py`, `*`)
-
-> Probieren Sie verschiedene Parameter aus!
-
-### Histogramme
-
-Ein **Histogram** zeigt die Verteilung der Pixelintensitäten
-
-```ascii
-Anzahl Pixel
-    |
-800 |     ██
-600 |    ████
-400 |   ██████    ██
-200 |  ████████  ████
-  0 +------------------
-    0   64  128  192  255  (Intensität)
-
-    Helles Bild: Verteilung rechts
-    Dunkles Bild: Verteilung links
-    Guter Kontrast: Breite Verteilung                                          .
-```
-
-```python -loadImage.py 
-import cv2
-import numpy as np
-
-import urllib.request
-
-def load_image_from_url(url):
-    resp = urllib.request.urlopen(url)
-    image_data = resp.read()
-    image_array = np.asarray(bytearray(image_data), dtype=np.uint8)
-    image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
-    return image
-```
-```python pixelanpassung.py
-import cv2
-import numpy as np
-from matplotlib import pyplot as plt
-from loadImage import load_image_from_url
-
-image = load_image_from_url('https://r4r.informatik.tu-freiberg.de/content/images/size/w960/2022/08/karl_kegel_bau1.jpg')
-
-# OpenCV Graustufenkonvertierung
-gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-cv2.imwrite('gray_image.png', gray)
-
-plt.hist(gray.ravel(),256,[0,256]);
-plt.savefig('histogram.png')
-```
-@LIA.eval(`["loadImage.py", "main.py"]`, `none`, `python3 main.py`, `*`)
-
-
-**Histogramm-Equalization** – verbessert Kontrast automatisch
-
-```python
-# Nur für Graustufenbilder
-gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-equalized = cv2.equalizeHist(gray)
-
-# Für Farbbilder: Jeden Kanal einzeln
-b, g, r = cv2.split(image)
-b_eq = cv2.equalizeHist(b)
-g_eq = cv2.equalizeHist(g)
-r_eq = cv2.equalizeHist(r)
-equalized_color = cv2.merge([b_eq, g_eq, r_eq])
-```
-
-> **Anwendung**: Verbesserung von Bildern bei schlechten Lichtverhältnissen (z.B. Nachtsicht)
-
-
-### Schwellwertoperationen (Thresholding)
-
-**Binärisierung** – Umwandlung in Schwarz-Weiß-Bild
-
-```ascii
-Eingangsbiid (Graustufen)     Schwellwert T=128      Ausgangsbild (Binär)
-   50  100  150  200              |                   0    0   255  255
-   80  120  160  180     -->      |           -->     0    0   255  255
-   30   90  170  220              |                   0    0   255  255                     .
-```
-
-$$
-I_{\text{out}}(x,y) = \begin{cases}
-255 & \text{wenn } I_{\text{in}}(x,y) > T \\
-0 & \text{sonst}
-\end{cases}
-$$
-
-**Einfaches Thresholding**
-
-```python
-# Fester Schwellwert
-ret, binary = cv2.threshold(gray, 128, 255, cv2.THRESH_BINARY)
-#                           │     │    │    │
-#                           │     │    │    └─ 4. Thresholding-Typ
-#                           │     │    └────── 3. Maximalwert (für Pixel > Threshold)
-#                           │     └─────────── 2. Schwellwert (Threshold)
-#                           └───────────────── 1. Eingangsbild (Graustufen)
-```
-
-**Adaptives Thresholding** – Schwellwert variiert lokal
-
-```shell pseudocode.txt
-# Für Pixel an Position (x, y):
-T_lokal(x,y) = Mittelwert(Umgebung_11x11) - C
-
-# Dann Vergleich:
-if pixel(x,y) > T_lokal(x,y):
-    output = 255
-else:
-    output = 0
-```
-
-```python
-# Besser bei ungleichmäßiger Beleuchtung
-adaptive = cv2.adaptiveThreshold(
-    gray, 
-    255,           # Zielwert für Pixel > Schwellwert
-    cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-    cv2.THRESH_BINARY,
-    blockSize=11,  # Größe der lokalen Umgebung
-    C=2            # Konstante, die vom Mittelwert abgezogen wird
-)
-```
-
-**Anwendung**: Dokumentenscanning, QR-Code-Erkennung, Kontursegmentierung
-
-```python -loadImage.py 
-import cv2
-import numpy as np
-
-import urllib.request
-
-def load_image_from_url(url):
-    resp = urllib.request.urlopen(url)
-    image_data = resp.read()
-    image_array = np.asarray(bytearray(image_data), dtype=np.uint8)
-    image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
-    return image
-```
-```python pixelanpassung.py
-import cv2
-import numpy as np
-from matplotlib import pyplot as plt
-from loadImage import load_image_from_url
-
-image = load_image_from_url('https://github.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/blob/master/05_Bildverarbeitung/images/QR_example.png?raw=true')
-
-# OpenCV Graustufenkonvertierung
-gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-
-# Einfaches Thresholding
-ret, binary = cv2.threshold(gray, 128, 255, cv2.THRESH_BINARY)
-
-# Adaptives Thresholding
-adaptive = cv2.adaptiveThreshold(
-    gray, 
-    255,           
-    cv2.ADAPTIVE_THRESH_MEAN_C,
-    cv2.THRESH_BINARY,
-    blockSize=91,
-    C=3
-)
-cv2.imwrite('adaptive_image.png', adaptive)
-cv2.imwrite('binary_image.png', binary)
-```
-@LIA.eval(`["loadImage.py", "main.py"]`, `none`, `python3 main.py`, `*`)
-
-
-### Morphologische Operationen
-
-**Morphologie** arbeitet auf binären Bildern und ändert Objektformen
-
-**Erosion** – verkleinert Objekte, entfernt kleine Störungen
-
-```ascii
-Original (1 = weiß)        Nach Erosion
-  0 0 0 0 0                 0 0 0 0 0
-  0 1 1 1 0                 0 0 0 0 0
-  0 1 1 1 0       -->       0 0 1 0 0
-  0 1 1 1 0                 0 0 0 0 0
-  0 0 0 0 0                 0 0 0 0 0
-```
-
-**Dilatation** – vergrößert Objekte, schließt Lücken
-
-```ascii
-Original                   Nach Dilatation
-  0 0 0 0 0                 0 1 1 1 0
-  0 1 1 1 0                 1 1 1 1 1
-  0 1 1 1 0       -->       1 1 1 1 1
-  0 1 1 1 0                 1 1 1 1 1
-  0 0 0 0 0                 0 1 1 1 0
-```
-
-```python
-kernel = np.ones((5,5), np.uint8)
-
-# Erosion: Entfernt Rauschen
-eroded = cv2.erode(binary, kernel, iterations=1)
-
-# Dilatation: Schließt Lücken
-dilated = cv2.dilate(binary, kernel, iterations=1)
-
-# Opening: Erosion gefolgt von Dilatation (entfernt kleine Objekte)
-opening = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
-
-# Closing: Dilatation gefolgt von Erosion (schließt Löcher)
-closing = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
-```
-
-**Anwendungen:**
-
-+ Rauschentfernung in binären Bildern
-+ Trennung verbundener Objekte
-+ Schließen von Lücken in Konturen
-
-## Filterung und Rauschunterdrückung
-
-Reale Kamerabilder enthalten immer Rauschen – verursacht durch Sensorrauschen, Kompression oder Übertragungsfehler. Filterung ist essenziell für robuste Bildverarbeitung.
-
-![](https://upload.wikimedia.org/wikipedia/commons/8/87/Highimgnoise.jpg "Verrauschtes Bild in dunkler Umgebung von Lugiadoom at English Wikipedia - Transferred from en.wikipedia to Commons by Mo7amedsalim using CommonsHelper.")
-
-
-### Arten von Bildrauschen
-
-**Gaußsches Rauschen** – Normalverteiltes Rauschen
-
-+ Ursache: Thermisches Rauschen im Sensor, schlechte Beleuchtung
-+ Modell: $I_{\text{noisy}}(x,y) = I(x,y) + \mathcal{N}(0, \sigma^2)$
-
-**Salt-and-Pepper-Rauschen** – zufällige schwarze/weiße Pixel
-
-+ Ursache: Defekte Pixel, Übertragungsfehler
-+ Erscheinung: Vereinzelte weiße (255) und schwarze (0) Pixel
-
-```ascii
-Original Bild          Gaußsches Rauschen       Salt-and-Pepper
-  100 100 100            105  98 102               105  98   0  <-
-  100 100 100     -->     97 103  99       -->      97 103  99
-  100 100 100            101  96 104               101 255 104
-                                                         ^
-<<<<<<< HEAD
-                                                         |                                           .
-=======
-                                                         |
->>>>>>> e317a44b8ad346132fdba19b3df5ce59f0bdc182
-```
-
-### Wiederholung Faltungsoperationen
-
-**Was ist Faltung?** Die Faltung (Convolution) ist eine mathematische Operation, die zwei Funktionen kombiniert, um eine dritte zu erzeugen. In der Bildverarbeitung verwenden wir sie, um Filter anzuwenden.
-
-**Intuitive Erklärung mit Würfeln:**
-
-Stellen Sie sich vor, Sie werfen zwei faire Würfel. Welche Augensummen sind wie wahrscheinlich?
-
-```ascii
-Würfel 1: Gleichverteilung          Würfel 2: Gleichverteilung
-Wahrscheinlichkeit                  Wahrscheinlichkeit
-        ^                               ^             
-     1/6|                            1/6|             
-        |█ █ █ █ █ █                    |█ █ █ █ █ █  
-      0 +────────────                 0 +──────────── 
-         1 2 3 4 5 6                     1 2 3 4 5 6   
-         Augenzahl                       Augenzahl                                                                       .
-```
-
-> Welche Verteilung ergibt sich für die **Summe** der beiden Würfel?
-
-Die 7 ist am wahrscheinlichsten (6/36 = 1/6)!
-Warum? Es gibt 6 Kombinationen: (1,6), (2,5), (3,4), (4,3), (5,2), (6,1)
-
-```ascii
-Wahrscheinlichkeit
-    6/36|        █
-    5/36|      █ █ █
-    4/36|    █ █ █ █ █
-    3/36|  █ █ █ █ █ █ █
-    2/36|█ █ █ █ █ █ █ █ █
-    1/36|█ █ █ █ █ █ █ █ █ █ █
-      0 +─────────────────────────
-        2 3 4 5 6 7 8 9 10 11 12
-        Augensumme                                                                                                       .
-```
-
-**Berechnung der Faltung (Beispiel für Summe = 7):**
-
-$$
-P(\text{Summe}=7) = \sum_{i=1}^{6} P(\text{Würfel}_1=i) \cdot P(\text{Würfel}_2=7-i)
-$$
-
-Verallgemeinert für zwei Verteilungen P bedeutet das
-
-$$
-P \ast P (n) = \sum_{k} P(k) \cdot P(n-k)
-$$
-
-$$
-\text{Beispiel: } P \ast P (7) = P(1)P(6) + P(2)P(5) + P(3)P(4) + P(4)P(3) + P(5)P(2) + P(6)P(1) = 6 \cdot \frac{1}{6} \cdot \frac{1}{6} = \frac{1}{6} \\
-\text{Beispiel: } P \ast P (3) = P(1)P(2) + P(2)P(1) = 2 \cdot \frac{1}{6} \cdot \frac{1}{6} = \frac{2}{36}
-$$
-
-wobei $\ast$ die Faltungsoperation ist.
-
-Wenn wir uns das ganze im kontinuierlichen Fall anschauen, erhalten wir das Integral über den Flächen der beiden Kurven.
-
-![](https://upload.wikimedia.org/wikipedia/commons/6/6a/Convolution_of_box_signal_with_itself2.gif "Von Convolution_of_box_signal_with_itself.gif: Brian Ambergderivative work: Tinos (talk) - Convolution_of_box_signal_with_itself.gif, CC BY-SA 3.0, https://commons.wikimedia.org/w/index.php?curid=11003835")
-
-**Analogie zur Bildverarbeitung:**
-
-| Würfelbeispiel          | Bildverarbeitung                |
-| ----------------------- | ------------------------------- |
-| Würfel 1 (Verteilung)   | Eingangsbild (Pixelwerte)       |
-| Würfel 2 (Verteilung)   | Filter-Kernel (Gewichte)        |
-| Summenverteilung        | Gefiltertes Bild                |
-| Aufsummieren aller Kombinationen | Pixel × Kernel aufsummieren |
-
-> **Kernaussage**: Faltung kombiniert zwei Signale/Verteilungen zu einem neuen. In der Bildverarbeitung kombinieren wir Pixelwerte mit Filter-Gewichten!
-
-### Lineare Filter: Faltung (Convolution)
-
-**Konzept der Faltung bei der Bildverarbeitung**: Wir erweitern das Konzept auf 2D-Bilder.
-
-```ascii
-Eingangsbild             Kernel (3×3)           Ausgangsbild "$I_{out}$"
- 10 20 30 40 50          1/9 1/9 1/9            0  0  0  0  0
- 15 25 35 45 55   *      1/9 1/9 1/9      =     0 25 35 45 55
- 20 30 40 50 60          1/9 1/9 1/9            0 30 40 50 60
- 25 35 45 55 65                                "..."
-
-Für jeden Pixel: Ausgabe = Summe(Eingabe × Kernel)                                                                                .
-```
-
-**Mathematisch:**
-
-$$
-I_{\text{out}}(x,y) = \sum_{i=-k}^{k} \sum_{j=-k}^{k} I_{\text{in}}(x+i, y+j) \cdot K(i,j)
-$$
-
-Für die Zelle [1,1] im obigen Beispiel ergibt sich also mit einem Mittelwert-Filter 
-
-+ $I_out(1,1) = (10+20+30+15+25+35+20+30+40) / 9 = 25$
-+ $I_out(1,2) = (20+30+40+25+35+45+30+40+50) / 9 = 35$
-+ usw.
-
-> Problematisch an den Rändern: Hier fehlen Nachbarpixel. Lösungen:
->
-> 1. Ignorieren (kleineres Ausgangsbild)
-> 2. Auffüllen mit Nullen (schwarzer Rand)
-> 3. Spiegeln der Ränder
-
-> Was kann ich damit anfangen? Die Faltung als Grundkonzept ermöglicht sehr viele Basisanwendugnen wie Glättung, Kantenerkennung, Schärfung, etc.
-
-**Box-Filter (Durchschnittsfilter)** – Einfache Glättung
-
-```python
-# 5×5 Box-Filter
-kernel_box = np.ones((5,5), np.float32) / 25
-smoothed = cv2.filter2D(image, -1, kernel_box)
-
-# Oder direkt:
-smoothed = cv2.blur(image, (5,5))
-```
-
-### Gaußscher Filter
-
-**Gaußfilter** – Glättung mit Gaußscher Gewichtung
-
-$$
-G(x,y) = \frac{1}{2\pi\sigma^2} e^{-\frac{x^2+y^2}{2\sigma^2}}
-$$
-
-**Eigenschaften:**
-
-+ Zentrale Pixel werden stärker gewichtet als äußere
-+ Parameter σ (Sigma) steuert die Stärke der Glättung
-+ Besser als Box-Filter: weniger Artefakte
-
-**3×3 Gaußkernel-Approximation:**
-
-```
-1/16  ·  [ 1  2  1 ]
-         [ 2  4  2 ]
-         [ 1  2  1 ]
-```
-
-```python
-# Gaußscher Weichzeichner
-gaussian = cv2.GaussianBlur(image, (5,5), sigmaX=1.0)
-
-# Größerer Kernel = stärkere Glättung
-strong_blur = cv2.GaussianBlur(image, (15,15), sigmaX=3.0)
-```
-
-**Beispiel: Gauß-Filter zur Rauschreduktion**
-
-```python
-import cv2
-import numpy as np
-import matplotlib.pyplot as plt
-
-# Erstelle künstliches Bild mit geometrischen Formen
-image = np.zeros((300, 300), dtype=np.uint8)
-cv2.rectangle(image, (50, 50), (150, 150), 200, -1)
-cv2.circle(image, (225, 225), 50, 180, -1)
-cv2.line(image, (50, 250), (150, 200), 220, 3)
-
-# Füge Gaußsches Rauschen hinzu (normalerweise passiert das in der Kamera)
-noise = np.random.normal(0, 25, image.shape).astype(np.int16)
-noisy_image = np.clip(image.astype(np.int16) + noise, 0, 255).astype(np.uint8)
-
-# Wende Gauß-Filter an
-gaussian_filtered = cv2.GaussianBlur(noisy_image, (5, 5), sigmaX=1.5)
-strong_filtered = cv2.GaussianBlur(noisy_image, (15, 15), sigmaX=3.0)
-
-# Visualisierung
-fig, axes = plt.subplots(2, 2, figsize=(10, 10))
-
-axes[0, 0].imshow(image, cmap='gray')
-axes[0, 0].set_title('Original (ohne Rauschen)')
-axes[0, 0].axis('off')
-
-axes[0, 1].imshow(noisy_image, cmap='gray')
-axes[0, 1].set_title('Mit Gaußschem Rauschen')
-axes[0, 1].axis('off')
-
-axes[1, 0].imshow(gaussian_filtered, cmap='gray')
-axes[1, 0].set_title('Gauß-Filter (5×5, σ=1.5)')
-axes[1, 0].axis('off')
-
-axes[1, 1].imshow(strong_filtered, cmap='gray')
-axes[1, 1].set_title('Starker Gauß-Filter (15×15, σ=3.0)')
-axes[1, 1].axis('off')
-
-plt.tight_layout()
-plt.savefig('gaussian_filter_example.png')
-```
-@LIA.python3
-
-**Anwendungen:**
-
-+ Rauschreduktion vor Kantendetektion
-+ Hintergrund-Unschärfe (Depth-of-Field-Effekte)
-+ Vorbereitung für Feature-Detektion
-
-### Median-Filter
-
-**Median-Filter** – Nicht-linearer Filter, ersetzt Pixel durch Median der Umgebung
-
-```ascii
-Eingangsbild (3×3 Umgebung)      Sortierte Werte            Ausgabe
-    10  20  30                   [0]         [4]         [8]
-    15  255 40        -->        10 15 20 20 30 30 40 50 255   -->     30 (Median)
-    20  30  50                    
-
-    Salt-and-Pepper (255) wird ignoriert!                                                        .
-```
-
-```python
-# Median-Filter mit 5×5 Kernel
-median = cv2.medianBlur(image, ksize=5)
-```
-
-**Vorteile:**
-
-+ ✅ Sehr effektiv gegen Salt-and-Pepper-Rauschen
-+ ✅ Erhält Kanten besser als Gaußfilter
-+ ❌ Rechenaufwändiger als lineare Filter
-
-**Vergleich:**
-
-| Filter      | Gaußsches Rauschen | Salt-and-Pepper | Kantenerhalt | Rechenaufwand |
-| ----------- | ------------------ | --------------- | ------------ | ------------- |
-| Gaußfilter  | Sehr gut           | Mittel          | Mittel       | Mittel        |
-| Median      | Gut                | Sehr gut        | Gut          | Hoch          |
-
-
-### Bilaterale Filterung
-
-**Problem**: Gaußfilter verwischen auch Kanten!
-
-Wenn wir einen Gaußfilter anwenden, wird jeder Pixel mit seinen Nachbarn gemittelt – **unabhängig davon, ob es sich um eine Kante handelt**. Das führt dazu, dass scharfe Objektgrenzen verschwimmen.
-
-Der bilaterale Filter ist ein **intelligenter Filter**, der zwei Fragen stellt:
-
-1. **Wie nah ist der Nachbar?** (räumliche Distanz) – wie beim Gaußfilter
-2. **Wie ähnlich ist die Helligkeit?** (Helligkeitsdifferenz) – **NEU!**
-
-**Nur wenn BEIDE Bedingungen erfüllt sind, wird der Nachbarpixel zum Mittelwert beigetragen.**
-
-Jeder Nachbarpixel bekommt ein **Gewicht**, das von zwei Faktoren abhängt:
-
-$$
-\text{Gewicht} = \underbrace{G_{\text{räumlich}}(\text{Abstand})}_{\text{Wie beim Gaußfilter}} \times \underbrace{G_{\text{Helligkeit}}(\text{Helligkeitsdiff.})}_{\text{NEU!}}
-$$
-
-Komplett:
-
-$$
-I_{\text{out}}(x,y) = \frac{1}{W} \sum_{i,j} I(i,j) \cdot \underbrace{G_{\sigma_s}(||p-q||)}_{\text{Differenz Abstand}} \cdot \underbrace{G_{\sigma_r}(|I(p)-I(q)|)}_{\text{Differenz Helligkeit}}
-$$
-
-**Parameter der zugehörigen Funktion:**
-
-| Parameter     | Bedeutung                          | Effekt                                                          |
-| ------------- | ---------------------------------- | --------------------------------------------------------------- |
-| `d`           | Durchmesser der Umgebung           | Wie groß ist die betrachtete Nachbarschaft? (z.B. 9 = 9×9)      |
-| `sigmaColor`  | Helligkeits-Toleranz               | Wie unterschiedlich dürfen Pixel sein, um noch gemittelt zu werden? |
-|               |                                    | **Kleiner Wert** (z.B. 10): Nur fast identische Pixel → Kanten bleiben sehr scharf |
-|               |                                    | **Großer Wert** (z.B. 150): Auch unterschiedliche Pixel → Kanten verschwimmen |
-| `sigmaSpace`  | Räumliche Toleranz                 | Wie stark werden entfernte Pixel gewichtet? |
-
-**Typische Werte:**
-
-```python
-# Standard-Einstellung (gute Kantenerhaltung)
-bilateral = cv2.bilateralFilter(image, d=9, sigmaColor=75, sigmaSpace=75)
-
-# Starke Kantenerhaltung (z.B. für Cartoon-Effekt)
-bilateral = cv2.bilateralFilter(image, d=9, sigmaColor=20, sigmaSpace=20)
-
-# Mehr Glättung, weniger Kantenerhaltung
-bilateral = cv2.bilateralFilter(image, d=9, sigmaColor=150, sigmaSpace=150)
-```
-
-**Beispiel: Vergleich Gauß-Filter vs. Bilateraler Filter**
-
-```python   GaussVsBilateral.py
-import cv2
-import numpy as np
-import matplotlib.pyplot as plt
-
-# Erstelle künstliches Bild mit scharfen Kanten
-image = np.zeros((300, 300), dtype=np.uint8)
-cv2.rectangle(image, (30, 30), (130, 130), 200, -1)
-cv2.rectangle(image, (150, 150), (270, 270), 180, -1)
-cv2.circle(image, (80, 220), 40, 220, -1)
-
-# Füge Gaußsches Rauschen hinzu
-noise = np.random.normal(0, 20, image.shape).astype(np.int16)
-noisy_image = np.clip(image.astype(np.int16) + noise, 0, 255).astype(np.uint8)
-
-# Wende verschiedene Filter an
-gaussian = cv2.GaussianBlur(noisy_image, (9, 9), sigmaX=2.0)
-bilateral = cv2.bilateralFilter(noisy_image, d=9, sigmaColor=75, sigmaSpace=75)
-
-# Visualisierung
-fig, axes = plt.subplots(2, 2, figsize=(10, 10))
-
-axes[0, 0].imshow(image, cmap='gray')
-axes[0, 0].set_title('Original (ohne Rauschen)')
-axes[0, 0].axis('off')
-
-axes[0, 1].imshow(noisy_image, cmap='gray')
-axes[0, 1].set_title('Mit Rauschen')
-axes[0, 1].axis('off')
-
-axes[1, 0].imshow(gaussian, cmap='gray')
-axes[1, 0].set_title('Gauß-Filter (Kanten verwischt)')
-axes[1, 0].axis('off')
-
-axes[1, 1].imshow(bilateral, cmap='gray')
-axes[1, 1].set_title('Bilateraler Filter (Kanten erhalten)')
-axes[1, 1].axis('off')
-
-plt.tight_layout()
-plt.savefig('gaussian_filter_example.png')
-```
-@LIA.python3
-
-**Beobachtung**: Der bilaterale Filter reduziert das Rauschen in homogenen Bereichen, erhält aber die scharfen Kanten zwischen den Objekten, während der Gauß-Filter alle Kanten verwischt.
-
-
-**Anwendung**: Hautglättung in Portrait-Fotografie, Rauschunterdrückung bei Kantenerhalt
-
-## Kantenerkennung
+</section>
 
     --{{0}}--
-Kanten sind Bereiche im Bild, wo sich die Helligkeit stark ändert. Sie markieren Objektgrenzen und sind fundamental für Objekterkennung, Segmentierung und Feature-Extraktion.
+Ihr TurtleBot schaut schräg nach vorn auf die Fahrbahn. Links sehen Sie, was seine Kamera liefert: zwei Randlinien, eine gestrichelte Mittellinie, quer eine Haltelinie, dazu ein Lichtreflex, ein Papierschnipsel und Staub. Ihr Programm sieht nur Zahlen, und alle Linien sind gleich hell. Woran soll es die Mittellinie erkennen? Besprechen Sie das kurz mit Ihrem Nachbarn; wir lösen es in der Mitte der Vorlesung auf.
 
-**Definition**: Eine Kante ist ein starker Intensitätsgradient
+    {{1}}
+************************************************************
 
-```ascii
-Helligkeitsprofil über eine Kante:
+**Das Problem im Rohbild**
 
-Intensität
-   |
-255|           +───────────   (heller Bereich)
-   |          /
-   |         /  <- Kante (steiler Gradient)
-   |        /
-  0|───────+                  (dunkler Bereich)
-   +─────────────────────────
-     1 2 3 4 5 6 7 8 9 10 11 
-              Position                                                                                               .
++ Linse: gerade Linien erscheinen gebogen, am Rand am stärksten
++ Perspektive: nach oben schmaler und kürzer
++ → jede Größe in Pixeln hängt von der Zeile ab
++ Draufsicht: Linien gerade, parallel, überall gleich breit
+
+************************************************************
+
+    --{{1}}--
+Im Rohbild ist das schwerer, als es aussieht. Die Linse biegt gerade Linien, am Bildrand am stärksten: Die rechte Randlinie ist in Wirklichkeit gerade. Die Perspektive macht alles, was weiter weg liegt, schmaler und kürzer. Ein Strich der Mittellinie ist unten im Bild viel größer als oben, und das Papierschnipsel wirkt größer als ein Strich. Jede Breite oder Länge in Pixeln hinge also von der Zeile ab. Rechts sehen Sie dieselbe Szene von oben: Die Linien sind gerade, parallel und überall gleich breit. Daran rechnen wir heute. Diese Draufsicht ist allerdings idealisiert. Nah am Roboter sieht die echte Kamera nur einen schmalen Streifen, die Ecken bleiben dort schwarz. Das sehen Sie morgen.
+
+    {{2}}
+************************************************************
+
+**Die Kamera-Pipeline** – heute 1, 4–7 und Prüfen (orange), 2, 3 und 8 morgen in VL 06 (blau)
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style A fill:#ffa600,stroke:#b37400,color:#000
+  style S fill:#ffa600,stroke:#b37400,color:#000
+  style B fill:#ffa600,stroke:#b37400,color:#000
+  style Z fill:#ffa600,stroke:#b37400,color:#000
+  style M fill:#ffa600,stroke:#b37400,color:#000
+  style P fill:#ffa600,stroke:#b37400,color:#000
+  style E fill:#cde7ee,stroke:#00718A,color:#000
+  style V fill:#cde7ee,stroke:#00718A,color:#000
+  style L fill:#cde7ee,stroke:#00718A,color:#000
 ```
 
-**Mathematisch**: Erste Ableitung des Bildes
++ 2 + 3 machen aus dem Rohbild die Draufsicht – morgen in VL 06
++ bis Stufe 7 in Pixeln; erst Stufe 8 rechnet in Metern, mit $K$, $D$, $H$ und Maßstab aus 2 + 3
++ das Grundschema, feiner unterteilt: 2 + 3 ≙ Korrigieren und Frame, 4 + 5 ≙ Filtern, 6 + 7 ≙ Modell
++ je Stufe mehrere Verfahren – einige heute im Detail, andere mit Stärken und Schwächen
 
-$$
-\nabla I = \begin{bmatrix} \frac{\partial I}{\partial x} \\ \frac{\partial I}{\partial y} \end{bmatrix}
-$$
+************************************************************
 
-Kantenstärke (Magnitude):
+    --{{2}}--
+Der Weg vom Rohbild zur Lage in der Spur führt über eine Pipeline. Die Stufen zwei und drei machen aus dem Rohbild die Draufsicht; wie das geht, ist Thema von VL 06. Heute geht es um die Stufen eins und vier bis sieben. Achten Sie auf die beiden Kästen: Bis Stufe sieben rechnen wir in Pixeln. Erst Stufe acht gibt eine Lage in Metern aus, und dafür braucht sie, was die Stufen zwei und drei über die Kamera wissen: Verzeichnung, Homographie und Maßstab. Für jede Stufe gibt es mehrere Verfahren. Einige rechnen wir genau durch, andere ordnen wir nur nach Stärken und Schwächen ein. Welche Sie in Ihrer Spurerkennung verwenden, entscheiden Sie selbst.
 
-$$
-|\nabla I| = \sqrt{\left(\frac{\partial I}{\partial x}\right)^2 + \left(\frac{\partial I}{\partial y}\right)^2}
-$$
+## Stufe 1: Fünf Fragen an den Kameratreiber
 
-### Sobel-Operator
-
-
-**Sobel-Filter** berechnet den Gradienten in x- und y-Richtung
-
-**Sobel-Kernel für x-Richtung (vertikale Kanten):**
-
-```
-Gx = [ -1  0  +1 ]
-     [ -2  0  +2 ]
-     [ -1  0  +1 ]
-```
-
-> **Berechnungsbeispiel: Schritt für Schritt**
-> 
-> Gegeben sei ein kleiner Bildausschnitt (5×5 Pixel) mit einem vertikalen Helligkeitsübergang:
-> 
-> ```ascii
-> Eingangsbild (Grauwerte):
->      ┌─────────────────────┐
->      │ 100 100 100  50  50 │
->      │ 100 100 100  50  50 │
->      │ 100 100 100  50  50 │  ← Vertikale Kante zwischen Spalte 3 und 4
->      │ 100 100 100  50  50 │
->      │ 100 100 100  50  50 │
->      └─────────────────────┘                                                                                            .
-> ```
-> 
-> **Schritt 1: Sobel-X-Filter anwenden (vertikale Kanten detektieren)**
-> 
-> Wir berechnen den Gradientenausschnitt für den Pixel in der Mitte (Position [1,1]):
-> 
-> ```ascii
-> Gx-Kernel:                  Bildausschnitt um [1,1]:
->   -1   0  +1                  100  100  100
->   -2   0  +2        *         100  100  100
->   -1   0  +1                  100  100  100                                                                             .
-> ```
-> 
-> **Berechnung (elementweise Multiplikation und Summierung):**
-> 
-> $$
-> \begin{align}
-> G_x &= (-1 \cdot 100) + (0 \cdot 100) + (+1 \cdot 100) \\
->     &+ (-2 \cdot 100) + (0 \cdot 100) + (+2 \cdot 100) \\
->     &+ (-1 \cdot 100) + (0 \cdot 100) + (+1 \cdot 100) \\
->     &= -100 + 0 + 100 - 200 + 0 + 200 - 100 + 0 + 100 \\
->     &= 0
-> \end{align}
-> $$
-> 
-> **Für Position [2,3]** (direkt auf der Kante):
-> 
-> ```ascii
-> Gx-Kernel:                  Bildausschnitt um [1,3]:
->   -1   0  +1                  100  100   50
->   -2   0  +2        *         100  100   50
->   -1   0  +1                  100  100   50                                                                                 .
-> ```
-> 
-> $$
-> \begin{align}
-> G_x &= (-1 \cdot 100) + (0 \cdot 100) + (+1 \cdot 50) \\
->     &+ (-2 \cdot 100) + (0 \cdot 100) + (+2 \cdot 50) \\
->     &+ (-1 \cdot 100) + (0 \cdot 100) + (+1 \cdot 50) \\
->     &= -100 + 0 + 50 - 200 + 0 + 100 - 100 + 0 + 50 \\
->     &= -200  \text{ (starke vertikale Kante!)}
-> \end{align}
-> $$
-
-Ok, wir können also mit dem Sobel-X-Kernel vertikale Kanten erkennen. Jetzt machen wir das gleiche für horizontale Kanten mit dem Sobel-Y-Kernel.
-
-**Sobel-Kernel für y-Richtung (horizontale Kanten):**
-
-```
-Gy = [ -1  -2  -1 ]
-     [  0   0   0 ]
-     [ +1  +2  +1 ]
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style A fill:#ffa600,stroke:#b37400,color:#000
 ```
 
-**Implementierung:**
+<!-- data-type="none" -->
+| Frage (VL 04) | Laborkamera: `/camera/image_compressed` | woher |
+| :------------ | :-------------------------------------- | :---- |
+| Wie oft? | ≈ 20 Hz (gemessen 20,5 Hz), JPEG 640 × 480, ≈ 100 kB je Bild | `ros2 topic hz`, Laboraufnahme |
+| Wann gestempelt? | Stempel im 33-ms-Raster, 41 von 644 laufen rückwärts; Empfang − Stempel ≈ 400 ms (nur bei abgeglichenen Uhren) | `header.stamp`, `ros2 topic delay` |
+| Einheit, Frame? | Pixel, `frame_id: camera` – kein `_optical_frame`; Pixel → Meter erst mit $K$, $D$, $H$ (VL 06) | `header.frame_id`, tf-Baum |
+| gemessen oder geschätzt? | Belichtung, Weißabgleich und JPEG entscheidet die Kamera selbst (Integrationsebene) | Kameraeinstellungen |
+| Wie unsicher? | kein Unsicherheitsfeld im Bild; `/camera/camera_info` leer ($K = 0$) | `ros2 topic echo --once` |
+
++ roh $640 \cdot 480 \cdot 3\,\text{B} \cdot 20\,\text{Hz} \approx 147\,\text{Mbit/s}$ – als JPEG ≈ 16 Mbit/s
++ `cv_bridge` dekodiert zum bekannten Array; Ergebnisse übernehmen `msg.header` – den Knoten bauen Sie in Ü 4
+
+    --{{0}}--
+Die Odometrie war eine Schätzung, die als Messung aussah. Bevor wir Pixel verarbeiten, stellen wir der Kamera dieselben fünf Fragen wie in VL 04 jedem Treiber. Die Laborkamera liefert etwa zwanzig Bilder pro Sekunde als JPEG, roh wären es knapp hundertfünfzig Megabit pro Sekunde, komprimiert etwa ein Neuntel. Die Zeitstempel liegen in einem Raster von dreiunddreißig Millisekunden, und einige laufen sogar rückwärts. Beim Empfang ist ein Bild rund vierhundert Millisekunden alt, sofern die Uhren abgeglichen sind. Der Frame heißt einfach camera und steht vermutlich nicht im URDF, wie beim laser des LiDAR. Die Einheit ist das Pixel; Meter werden daraus erst mit der Kalibrierung von morgen. Gemessen ist weniger, als es scheint: Belichtung, Weißabgleich und Kompression entscheidet die Kamera selbst, bevor ein Byte das Topic erreicht. Und eine Unsicherheit steht nirgends, selbst camera_info ist leer. cv_bridge packt das Bild zum bekannten Array aus, und Ergebnisse tragen den Header des Eingangsbilds. Den Knoten bauen Sie in Übung 4; das Gerüst steht schon hier zum Aufklappen.
+
+<details>
+<summary>🔧 <b>Für Ü 4:</b> Bildknoten, Nachrichtentypen, Werkzeuge (zum Aufklappen)</summary>
 
 ```python
-# Gradienten in x- und y-Richtung
-sobelx = cv2.Sobel(gray, cv2.CV_64F, dx=1, dy=0, ksize=3)
-sobely = cv2.Sobel(gray, cv2.CV_64F, dx=0, dy=1, ksize=3)
-
-# Kantenstärke (Magnitude)
-magnitude = np.sqrt(sobelx**2 + sobely**2)
-magnitude = np.uint8(np.clip(magnitude, 0, 255))
-
-# Kantenrichtung
-angle = np.arctan2(sobely, sobelx) * 180 / np.pi
-```
-
-
-### Canny-Kantendetektor
-
-**Canny-Algorithmus** – der Goldstandard für Kantendetektion
-
-**Schritte:**
-
-1. **Rauschunterdrückung**: Gaußfilter
-2. **Gradientenberechnung**: Sobel-Operator
-3. **Non-Maximum Suppression**: Dünne Kanten (1 Pixel breit)
-4. **Hysterese-Schwellwertbildung**: Zwei Schwellwerte (low, high)
-
-**Hysterese-Schwellwert:**
-
-+ Pixel > `high_threshold` → **starke Kante**
-+ Pixel zwischen `low` und `high` → **schwache Kante** (nur behalten, wenn mit starker Kante verbunden)
-+ Pixel < `low_threshold` → **verwerfen**
-
-```python
-# Canny-Kantendetektor
-edges = cv2.Canny(
-    gray,
-    threshold1=50,   # Lower threshold
-    threshold2=150,  # Upper threshold
-    apertureSize=3   # Sobel-Kernel-Größe
-)
-```
-
-**Parameter-Tuning:**
-
-+ Kleines `threshold2` → viele Kanten (auch Rauschen)
-+ Großes `threshold2` → nur starke Kanten
-+ Verhältnis `threshold2 : threshold1` typisch 2:1 bis 3:1
-
-
-```python -loadImage.py 
-import cv2
-import numpy as np
-
-import urllib.request
-
-def load_image_from_url(url):
-    resp = urllib.request.urlopen(url)
-    image_data = resp.read()
-    image_array = np.asarray(bytearray(image_data), dtype=np.uint8)
-    image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
-    return image
-```
-```python grayscale.py
-import cv2
-import numpy as np
-from loadImage import load_image_from_url
-
-image = load_image_from_url('https://r4r.informatik.tu-freiberg.de/content/images/size/w960/2022/08/karl_kegel_bau1.jpg')
-
-# OpenCV Graustufenkonvertierung
-gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-
-edges = cv2.Canny(
-    gray,
-    threshold1=50,   # Lower threshold
-    threshold2=150,  # Upper threshold
-    apertureSize=3   # Sobel-Kernel-Größe
-)
-
-cv2.imwrite('edges.png', edges)
-```
-@LIA.eval(`["loadImage.py", "main.py"]`, `none`, `python3 main.py`, `*`)
-
-
-**Anwendungen:**
-
-+ Objektkonturen finden
-+ Spurerkennung (Lane Detection)
-+ Basis für Hough-Transformation (Linien-/Kreiserkennung)
-
-### Vergleich Kantendetektor
-
-
-| Methode        | Geschwindigkeit | Kantenqualität | Rauschrobustheit | Anwendung                     |
-| -------------- | --------------- | -------------- | ---------------- | ----------------------------- |
-| **Sobel**      | Sehr schnell    | Mittel         | Mittel           | Echtzeit, einfache Szenen     |
-| **Canny**      | Mittel          | Sehr gut       | Sehr gut         | Objekterkennung, SLAM, Navigation |
-
-**Faustregel:**
-
-+ **Sobel**: Wenn Geschwindigkeit wichtig ist
-+ **Canny**: Wenn Qualität und Robustheit wichtig sind
-
-
-## Integration in ROS 2
-
-https://docs.ros2.org/foxy/api/sensor_msgs/msg/Image.html
-
-```bash
-# This message contains an uncompressed image
-# (0, 0) is at top-left corner of image
-#std_msgs/Header header # Header timestamp should be acquisition time of image
-# # Header frame_id should be optical frame of camera
-# # origin of frame should be optical center of cameara
-# # +x should point to the right in the image
-# # +y should point down in the image
-# # +z should point into to plane of the image
-# # If the frame_id here and the frame_id of the CameraInfo
-# # message associated with the image conflict
-# # the behavior is undefined
-#uint32 height # image height, that is, number of rows
-#uint32 width # image width, that is, number of columns
-# The legal values for encoding are in file src/image_encodings.cpp
-# If you want to standardize a new string format, join
-# ros-users@lists.ros.org and send an email proposing a new encoding.
-#string encoding # Encoding of pixels -- channel meaning, ordering, size
-# # taken from the list of strings in include/sensor_msgs/image_encodings.hpp
-#uint8 is_bigendian # is this data bigendian?
-#uint32 step # Full row length in bytes
-#uint8[] data # actual matrix data, size is (step * rows)
-
-std_msgs/msg/Header header
-uint32 height
-uint32 width
-string encoding
-uint8 is_bigendian
-uint32 step
-uint8[] data
-```
-
-### cv_bridge – Die Brücke zwischen ROS und OpenCV
-
-**Problem**: ROS-Messages ≠ OpenCV-Bilder
-
-**Lösung**: `cv_bridge` konvertiert zwischen beiden Formaten
-
-```python
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import CompressedImage
 from cv_bridge import CvBridge
 import cv2
-from sensor_msgs.msg import Image
+import numpy as np
 
-class ImageProcessor(Node):
+
+class Bildknoten(Node):
     def __init__(self):
-        super().__init__('image_processor')
+        super().__init__('bildknoten')
         self.bridge = CvBridge()
+        self.create_subscription(CompressedImage, '/camera/image_compressed',
+                                 self.bild_cb, qos_profile_sensor_data)   # QoS: siehe VL 03
+        # Kontrollbild ebenfalls als JPEG – roh wären es wieder 147 Mbit/s
+        self.pub_dbg = self.create_publisher(CompressedImage, '/bildknoten/kontrollbild/compressed', 1)
 
-        # Subscriber für Kamera-Topic
-        self.subscription = self.create_subscription(
-            Image,
-            '/camera/image_raw',
-            self.image_callback,
-            10
-        )
+    def bild_cb(self, msg):
+        bild = self.bridge.compressed_imgmsg_to_cv2(msg, 'bgr8')     # (480, 640, 3) uint8
+        grau = cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)
+        _, maske = cv2.threshold(grau, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)   # ein mögliches Verfahren
+        dbg = bild.copy()
+        dbg[maske > 0] = (0, 165, 255)                               # helle Pixel orange
+        aus = self.bridge.cv2_to_compressed_imgmsg(dbg, dst_format='jpg')
+        aus.header = msg.header                                      # Zeitstempel und frame_id übernehmen
+        self.pub_dbg.publish(aus)
 
-        # Publisher für verarbeitetes Bild
-        self.publisher = self.create_publisher(
-            Image,
-            '/camera/image_processed',
-            10
-        )
 
-    def image_callback(self, msg):
-        try:
-            # ROS Image → OpenCV Image
-            cv_image = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
-
-            # Bildverarbeitung
-            gray = cv2.cvtColor(cv_image, cv2.COLOR_BGR2GRAY)
-            edges = cv2.Canny(gray, 50, 150)
-
-            # OpenCV Image → ROS Image
-            output_msg = self.bridge.cv2_to_imgmsg(edges, encoding='mono8')
-            output_msg.header = msg.header  # Zeitstempel übernehmen!
-
-            # Publizieren
-            self.publisher.publish(output_msg)
-
-        except Exception as e:
-            self.get_logger().error(f'Fehler: {e}')
+def main():
+    rclpy.init()
+    rclpy.spin(Bildknoten())
 ```
 
-**Wichtig**:
+<!-- data-type="none" -->
+| `sensor_msgs/msg/Image` | `sensor_msgs/msg/CompressedImage` |
+| :---------------------- | :-------------------------------- |
+| `header`                | `header`                          |
+| `height`, `width`       | –                                 |
+| `encoding`, z. B. `bgr8` | `format`, z. B. `jpeg`           |
+| `is_bigendian`, `step` (Bytes je Zeile) | –                 |
+| `data`: `step · height` Bytes, roh | `data`: JPEG-Datei    |
 
-+ `imgmsg_to_cv2()` → ROS zu OpenCV
-+ `cv2_to_imgmsg()` → OpenCV zu ROS
-+ **Zeitstempel beibehalten**: `output_msg.header = msg.header`
-
-### Praktisches Beispiel: Farbbasierte Objekterkennung
-
-Im Projektordner finden Sie unter `FaceDetectionNode.py` ein vollständiges Beispiel für die farbbasierte Objekterkennung mit ROS 2 und OpenCV.
-
-```
-FaceDetection/
-├── src/face_detector/              # ROS2 Python-Paket
-│   ├── face_detector/
-│   │   ├── face_detector_node.py   # Hauptnode für Gesichtserkennung
-│   │   └── __init__.py
-│   ├── launch/
-│   │   └── face_detection.launch.py  # Launch-File für komplettes System
-│   ├── package.xml                 # Paket-Metadaten
-│   └── setup.py                    # Python Setup
-│
-├── install/                        # Build-Artefakte (generiert)
-├── build/                          # Build-Cache (generiert)
-├── log/                            # Build-Logs (generiert)
-│
-├── README.md                       # Vollständige Dokumentation
-├── QUICKSTART.md                   # 5-Minuten-Start-Guide
-├── OVERVIEW.md                     # Diese Datei
-├── build.sh                        # Automatisches Build-Skript
-├── test_camera.sh                  # Kamera-Test-Skript
-└── .gitignore                      # Git-Ignore-Regeln
+```bash
+ros2 topic hz /camera/image_compressed     # ≈ 20 Hz
+ros2 topic bw /camera/image_compressed     # ≈ 2 MB/s
 ```
 
-### Komprimierte Bilder: sensor_msgs/CompressedImage
++ ohne cv_bridge: `cv2.imdecode(np.frombuffer(msg.data, np.uint8), cv2.IMREAD_COLOR)`
++ rqt Image View braucht für `/camera/image_compressed` `image_transport republish` (Ü 4); das Kontrollbild oben folgt dem Namensmuster `<basis>/compressed`
++ Laboraufnahme vom 25.9.: 644 Bilder in 31 s, im Mittel 100 kB je Bild
 
-**Problem**: Unkomprimierte Bilder sind groß!
+</details>
 
-+ Full HD (1920×1080 RGB): ~6 MB pro Frame
-+ Bei 30 fps: ~180 MB/s Netzwerklast!
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
 
-**Lösung**: JPEG-Kompression
+Warum setzt der Knoten `aus.header = msg.header` und nicht einen neuen Zeitstempel mit `self.get_clock().now()`?
+
+[( )] Weil `get_clock()` in Callbacks nicht erlaubt ist.
+[(X)] Das Ergebnis beschreibt den Moment der Aufnahme; ein neuer Stempel wäre um Übertragung und Rechenzeit zu spät und die `frame_id` ginge verloren.
+[( )] Weil `CompressedImage` keinen eigenen Header hat.
+***
+Wer Ergebnisse mit anderen Sensoren verknüpft, braucht die Aufnahmezeit. Das Bild ist beim Empfang schon einige hundert Millisekunden alt.
+***
+
+Wie viel Mbit/s bräuchte die Kamera roh (640 × 480, 3 Byte je Pixel, 20 Hz)? Auf ganze Zahlen gerundet.
+
+[[147]]
+***
+$640 \cdot 480 \cdot 3 = 921\,600$ Byte je Bild, mal 20 Hz = 18,4 MB/s, mal 8 = 147 Mbit/s.
+***
+
+Sie stellen der Laborkamera die fünf Fragen aus VL 04. Welche Antwort auf Frage 4 – gemessen oder geschätzt? – überrascht?
+
+[( )] Die Grauwerte sind reine Rohmessungen des Bildsensors.
+[(X)] Belichtung, Weißabgleich und JPEG-Kompression hat die Kamera schon selbst entschieden – das Bild ist bereits verarbeitet.
+[( )] Die Kamera schätzt die Pixel aus den Bildern davor.
+***
+Wie die IMU-Orientierung in VL 04: Was wie eine Messung aussieht, enthält Entscheidungen des Geräts. Ändert die Kamera die Belichtung, ändern sich alle Grauwerte – eine feste Schwelle merkt das zuerst.
+***
+
+</details>
+
+## Das Bild als Matrix
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style A fill:#ffa600,stroke:#b37400,color:#000
+```
+
+![Links die ganze Draufsicht mit Achsen Spalte 0 bis 279 und Zeile 0 bis 199, Ursprung oben links; rechts ein vergrößerter Ausschnitt von 8 mal 8 Pixeln über der Kante der rechten Randlinie mit den Grauwerten als Zahlen, ein Pixel orange markiert](images/matrix_ausschnitt.png "Jedes Pixel ist eine Zahl: Ausschnitt an der Kante der rechten Randlinie (erzeugte Darstellung).")
 
 ```python
-from sensor_msgs.msg import CompressedImage
-
-class CompressedImageProcessor(Node):
-    def __init__(self):
-        super().__init__('compressed_processor')
-        self.bridge = CvBridge()
-
-        # Subscriber für komprimiertes Bild
-        self.sub = self.create_subscription(
-            CompressedImage,
-            '/camera/image_compressed',   # TurtleBot: JPEG
-            self.callback,
-            10
-        )
-
-    def callback(self, msg):
-        # CompressedImage → OpenCV
-        cv_image = self.bridge.compressed_imgmsg_to_cv2(msg, 'bgr8')
-
-        # ... Verarbeitung ...
-
-        # OpenCV → CompressedImage
-        output_msg = self.bridge.cv2_to_compressed_imgmsg(cv_image)
-        # ...
+grau.shape, grau.dtype   # (200, 280), uint8 → 200 Zeilen, 280 Spalten, Werte 0 … 255
+grau[123, 190]           # Zeile 123, Spalte 190 → 171
+vorn = grau[0:100, :]    # Ausschnitt: obere Hälfte = weiter vorn
 ```
 
-**Vergleich:**
+    {{1}}
+************************************************************
 
-| Format             | Größe (Full HD) | Latenz  | Qualität | Anwendung              |
-| ------------------ | --------------- | ------- | -------- | ---------------------- |
-| Unkomprimiert      | ~6 MB           | Niedrig | Perfekt  | LAN, kurze Distanzen   |
-| JPEG (komprimiert) | ~100-500 KB     | Mittel  | Gut      | WLAN, Remote-Steuerung |
+```python
+bild.shape                                          # Farbbild: (200, 280, 3), Kanäle B, G, R
+cv2.circle(dbg, (190, 123), 4, (0, 165, 255), -1)   # OpenCV-Punkt (x, y) = (Spalte, Zeile)
+```
 
+**Frage an Sie:** Jemand schreibt `grau[190, 123]`. Was passiert?
+
+************************************************************
+
+    {{2}}
+************************************************************
+
++ liest Zeile 190, Spalte 123 – **kein Fehler, nur ein falsches Pixel**
++ ein Fehler erst außerhalb des Bildes: `grau[250, 10]` → `IndexError`
+
+> [!IMPORTANT]
+> **Merke:** NumPy adressiert `bild[zeile, spalte]`, `shape` ist (Höhe, Breite). OpenCV-Punkte sind `(x, y) = (spalte, zeile)`, OpenCV-Größen `(breite, höhe)`.
+
+************************************************************
+
+    --{{0}}--
+Für den Rechner ist das Bild eine Tabelle mit 200 Zeilen und 280 Spalten, in jeder Zelle ein Byte. An der rechten Randlinie sehen wir links Boden um vierzig, rechts Linie um hundertsiebzig. Der Ursprung liegt oben links, und NumPy fragt immer zuerst nach der Zeile.
+
+    --{{1}}--
+Ein Farbbild hat eine dritte Achse, bei OpenCV in der Reihenfolge Blau, Grün, Rot. Und zum Zeichnen erwartet OpenCV einen Punkt als x und y, also erst die Spalte. Was passiert, wenn jemand die beiden Konventionen vertauscht?
+
+    --{{2}}--
+Nichts Auffälliges: Zeile 190 und Spalte 123 gibt es, NumPy liefert brav einen Wert, nur von einer anderen Stelle. Bemerken werden Sie das erst, wenn der Roboter der falschen Linie folgt. Nennen Sie Ihre Variablen deshalb zeile und spalte statt x und y.
+
+### Masken und `np.nonzero`
+
+```python
+hell = grau > 110                      # Boolesche Maske, gleiche Form wie grau
+hell.sum()                             # 5744 helle Pixel
+zeilen, spalten = np.nonzero(hell)     # Koordinaten der hellen Pixel: erst Zeilen, dann Spalten
+dbg = cv2.cvtColor(grau, cv2.COLOR_GRAY2BGR)
+dbg[hell] = (0, 165, 255)              # alle hellen Pixel orange färben (BGR)
+maske = hell.astype(np.uint8) * 255    # OpenCV erwartet Masken als uint8 mit 0 und 255
+```
+
+**Datentyp `uint8`:** rechnet modulo 256
+
+```python
+np.array([200], np.uint8) + 60                                          # → [4], ohne Warnung
+heller = np.clip(grau.astype(np.int16) + 60, 0, 255).astype(np.uint8)  # erst größer rechnen, dann begrenzen
+```
+
+    --{{0}}--
+Ein Vergleich fragt alle Pixel zugleich, heraus kommt eine Boolesche Maske. Wir zählen sie, färben mit ihr ein, und np.nonzero liefert die Koordinaten, wieder erst die Zeilen. Und der Datentyp: Ein Byte zählt nur bis zweihundertfünfundfünfzig, zweihundert plus sechzig ergibt vier, ohne Warnung. Rechnen Sie in einem größeren Typ und begrenzen Sie danach.
+
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
+
+Welcher Aufruf liest das Pixel in Spalte 140, Zeile 128?
+
+[( )] `grau[140, 128]`
+[(X)] `grau[128, 140]`
+[( )] `grau[(140, 128)]`
+***
+NumPy fragt zuerst nach der Zeile. `grau[140, 128]` wäre Zeile 140, Spalte 128 – kein Fehler, aber das falsche Pixel.
+***
+
+Sie brauchen nur die unteren 50 Zeilen der Draufsicht (200 × 280), also den Boden direkt vor dem Roboter. Welcher Ausschnitt stimmt?
+
+[(X)] `grau[150:200, :]`
+[( )] `grau[:, 150:200]`
+[( )] `grau[0:50, :]`
+***
+Zeilen kommen zuerst, und unten im Bild liegen die großen Zeilennummern. `grau[0:50, :]` wäre der Boden weit vorn.
+***
+
+`zeilen, spalten = np.nonzero(maske)`. Sie wollen um das erste gefundene Pixel einen Kreis zeichnen. Welcher Aufruf stimmt?
+
+[( )] `cv2.circle(dbg, (zeilen[0], spalten[0]), 4, (0, 165, 255), -1)`
+[(X)] `cv2.circle(dbg, (spalten[0], zeilen[0]), 4, (0, 165, 255), -1)`
+***
+OpenCV-Punkte sind `(x, y) = (Spalte, Zeile)`, `np.nonzero` liefert aber zuerst die Zeilen. Also tauschen.
+***
+
+Was liefert `np.array([250], np.uint8) + 10`? Geben Sie die Zahl im Array an.
+
+[[4]]
+***
+260 passt nicht in ein Byte, uint8 rechnet modulo 256: 260 − 256 = 4.
+***
+
+</details>
+
+## Farbe und Helligkeit
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style S fill:#ffa600,stroke:#b37400,color:#000
+```
+
+$$
+\text{Grau} = 0{,}299\,R + 0{,}587\,G + 0{,}114\,B
+$$
+
+```python
+grau = cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)
+```
+
++ **Punktoperation:** jedes Pixel für sich, ohne Nachbarn
++ weiße Linie: alle drei Kanäle hoch → für Weiß und Schwarz genügt das Graubild
++ Farbstich = falsche Verstärkung einzelner Kanäle; für weiße Linien fast egal, für Ampeln nicht
+
+<details>
+<summary>Zum Nachlesen: Farbstich und Weißabgleich</summary>
+
+![Drei Draufsichten: neutral grau; mit Grünstich, die Linien erscheinen hellgrün; ausgeglichen, wieder neutral. Darunter die mittleren Kanalwerte der Linien: mit Stich B 170, G 236, R 184, ausgeglichen alle 196](images/farbstich.png "Farbstich: Kanäle falsch verstärkt (B × 0,85, G × 1,18, R × 0,92) gegenüber dem neutralen Bild; Ausgleich an den weißen Linien (erzeugte Darstellung).")
+
+$$
+f_c = \frac{\bar m}{m_c}, \qquad m = (170;\ 236;\ 184) \ \Rightarrow\ f = (1{,}16;\ 0{,}83;\ 1{,}07)
+$$
+
++ $m_c$: Mittelwert der Linienpixel im Kanal $c$ (B, G, R), $\bar m$: Mittel der drei
++ Graubild Linie/Boden: neutral 200/60, mit Stich 212/64
++ im Labor zentral in der Kamera einstellen
+
+</details>
+
+    --{{0}}--
+Die Kamera liefert Farbbilder, für weiße Linien auf schwarzem Boden genügt aber das Graubild, denn Weiß ist in allen Kanälen hell. Das Graubild ist eine gewichtete Summe, Grün zählt am meisten, weil unser Auge es am hellsten empfindet. Eine solche Rechnung, die jedes Pixel für sich behandelt, heißt Punktoperation. Sie ist die erste von drei Operationsarten, die uns heute begegnen. Ein Farbstich, also ein falsch verstärkter Kanal, stört weiße Linien kaum; wichtig wird er bei Ampeln.
+
+## Schwellwert
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style S fill:#ffa600,stroke:#b37400,color:#000
+```
+
+$$
+\text{maske}(z, s) = \begin{cases} 255 & \text{wenn } \text{grau}(z, s) > T \\ 0 & \text{sonst} \end{cases}
+$$
+
+    {{0-1}}
+************************************************************
+
+![Histogramm der Draufsicht: ein hoher, abgeschnittener Gipfel des Bodens um 36, ein flacher Bereich und ein zweiter, breiter Gipfel der hellen Flächen um 180; eine gestrichelte Linie bei 110](images/histogramm_1.svg "Histogramm: wie viele Pixel welchen Grauwert haben (erzeugte Darstellung).")
+
+************************************************************
+
+    {{1}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 3; min-width: 300px;">
+
+![Wie zuvor, darunter die Kurve der Varianz zwischen den Klassen über der Schwelle: steiler Anstieg ab 40, breites Plateau, Maximum bei 109](images/histogramm_2.svg "Otsu probiert jede Schwelle aus und nimmt die, bei der die Varianz zwischen den Klassen am größten ist (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 2; min-width: 260px;">
+
+**Otsu:** Schwelle $T$ teilt in dunkel (0) und hell (1)
+
+$$
+\sigma^2_\text{gesamt} = \sigma^2_\text{innerhalb}(T) + \sigma^2_\text{zwischen}(T)
+$$
+
+$$
+\sigma^2_\text{zwischen}(T) = \omega_0\,\omega_1\,(\mu_0 - \mu_1)^2 \to \max
+$$
+
++ $\omega_0, \omega_1$: Anteil der Pixel je Klasse
++ $\mu_0, \mu_1$: mittlerer Grauwert je Klasse
+
+</div>
+
+</section>
+
+```python
+T, maske = cv2.threshold(grau, 110, 255, cv2.THRESH_BINARY)                    # T = 110.0
+T, maske = cv2.threshold(grau, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)    # T = 109.0
+```
+
+> [!WARNING]
+> **Stolperfalle – zwei Rückgabewerte:** `cv2.threshold` liefert `(T, maske)`. Wer `maske = cv2.threshold(...)` schreibt, bekommt ein Tupel und erst in der nächsten Funktion einen rätselhaften Fehler.
+
+************************************************************
+
+    --{{0}}--
+Das erste Verfahren für Stufe vier ist der Schwellwert: Alles heller als T wird weiß. Auch das ist eine Punktoperation. Wo setzen wir T? Das Histogramm zählt, wie oft jeder Grauwert vorkommt. Sie kennen es aus VL 04, dort für einen Eintrag des Scans über die Zeit, hier für alle Pixel eines Bildes. Links der Boden, rechts Linien, Papier und Reflex, dazwischen ein flacher Bereich aus Randpixeln, die halb Boden und halb Linie sehen, und dem Hof des Reflexes. Wohin würden Sie die Schwelle legen?
+
+    --{{1}}--
+Vermutlich ins Tal, und Otsu macht daraus ein Verfahren. Jede Schwelle teilt die Pixel in zwei Klassen. Die Gesamtstreuung ist fest und zerfällt in die Streuung innerhalb der Klassen und die zwischen ihnen. Eine gute Schwelle macht die Klassen in sich einheitlich, also die Streuung zwischen ihnen groß: Anteil mal Anteil mal Abstand der Mittelwerte zum Quadrat. Das Maximum liegt bei 109, nah an den von Hand gewählten 110, und das breite Plateau zeigt, dass dieses Bild gutmütig ist. Der erste Rückgabewert verrät die gewählte Schwelle.
+
+### Wenn das Licht nachlässt
+
+**Frage an Sie:** Die Schwelle bleibt bei 110. Abends sinkt das Licht auf 65 %. Was passiert mit der Maske?
+
+    {{1}}
+************************************************************
+
+![Drei Bilder: die dunklere Draufsicht; ihre Maske mit Schwelle 110, in der die rechte Randlinie oben fehlt und unten in Bruchstücke zerfällt und die Haltelinie rechts ausfranst; die Maske mit der Otsu-Schwelle 71, in der alles wieder vollständig ist](images/schwelle_dunkel.png "Dieselbe Szene bei 65 % Licht: feste Schwelle 110 gegenüber Otsu (erzeugte Darstellung).")
+
++ rechte Randlinie: $0{,}65 \cdot 170 \approx 110$ → genau auf der Schwelle
++ übrig bleiben Bruchstücke – kurz und schmal wie Striche der Mittellinie
++ Otsu rechnet je Bild neu: $T = 71$ → Maske vollständig
+
+************************************************************
+
+    --{{0}}--
+Sie haben die Schwelle am Vormittag auf hundertzehn gesetzt. Am Abend sinken alle Grauwerte auf fünfundsechzig Prozent. Was passiert?
+
+    --{{1}}--
+Die rechte Randlinie lag bei etwa hundertsiebzig, mal null Komma fünfundsechzig sind rund hundertzehn, genau die Schwelle. Mit dem Rauschen zerfällt die Linie in Bruchstücke, kurz und schmal wie Striche der Mittellinie. Diesen Gedanken treffen wir wieder. Otsu sucht die Schwelle in jedem Bild neu und findet einundsiebzig. Das ist die Querempfindlichkeit aus VL 04: Die Beleuchtung ist eine Störgröße. Otsu rechnet sie heraus, das ist Abhilfe eins. Eine feste Laborbeleuchtung hält die Bedingungen fest, Abhilfe zwei. Und eine Maske oder ein Bildausschnitt lässt gestörte Bereiche einfach weg, Abhilfe drei.
+
+## Kanten: Sobel und Canny
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style S fill:#ffa600,stroke:#b37400,color:#000
+```
+
+![Oben das Grauwertprofil der Zeile 120 von Spalte 150 bis 230: flach um 40, ein Plateau um 170 von Spalte 190 bis 196; darunter seine Ableitung mit einem positiven Ausschlag bei Spalte 189/190 und einem negativen bei 196/197](images/kanten_profil.svg "Eine Zeile quer durch die rechte Randlinie und ihre Ableitung (erzeugte Darstellung).")
+
+$$
+\frac{\partial I}{\partial s} \approx \frac{I(z, s+1) - I(z, s-1)}{2}
+$$
+
++ Kante = starke Änderung der Helligkeit = großer Betrag der Ableitung
++ eine Linie hat **zwei** Kanten: dunkel → hell (+50) und hell → dunkel (−52)
++ zweites Verfahren für Stufe 4: nicht „wie hell?“, sondern „wie stark ändert es sich?“
+
+    --{{0}}--
+Das zweite Verfahren für Stufe vier fragt nicht, wie hell ein Pixel ist, sondern wie stark sich die Helligkeit ändert. Legen wir eine Zeile quer durch die rechte Randlinie: flacher Boden, dann ein Sprung auf hundertsiebzig, ein Plateau, ein Sprung zurück. Eine Änderung ist eine Ableitung. Im Bild gibt es keine unendlich kleinen Schritte, also nehmen wir die Differenz der beiden Nachbarn. Sie schlägt genau an den Rändern der Linie aus, einmal positiv, einmal negativ. Eine Linie liefert also zwei Kanten.
+
+### Der Sobel-Kern
+
+$$
+I_\text{aus}(z, s) = \sum_{i=-1}^{1} \sum_{j=-1}^{1} I(z+i,\ s+j)\cdot K(i, j) \qquad \text{(Faltung}^{*}\text{)}
+$$
+
+$$
+G_s = \begin{pmatrix}1\\2\\1\end{pmatrix} \cdot \begin{pmatrix}-1 & 0 & 1\end{pmatrix} = \begin{pmatrix}-1 & 0 & 1\\-2 & 0 & 2\\-1 & 0 & 1\end{pmatrix}
+\qquad
+|\nabla I| = \sqrt{G_s^2 + G_z^2}
+$$
+
++ Zeile $(-1\ 0\ 1)$: Differenz quer → Ableitung nach der Spalte
++ Spalte $(1\ 2\ 1)$: Mittelung über drei Zeilen → weniger Rauschen
++ $G_z$: dasselbe gedreht; Betrag und Richtung $\arctan(G_z / G_s)$
++ erste **Nachbarschaftsoperation**: das Ergebnis hängt vom 3 × 3-Umfeld ab
++ Skala: `cv2.Sobel` liefert ≈ 8 × die Ableitung von oben – hier ≈ ±400 statt ±50
++ Canny vergleicht seine Schwellen 50/150 mit $|G_s| + |G_z|$ (L1-Norm, Standard)
+
+```python
+gs = cv2.Sobel(grau, cv2.CV_64F, 1, 0, ksize=3)     # Ableitung nach der Spalte; CV_64F: negative Werte erlaubt
+gz = cv2.Sobel(grau, cv2.CV_64F, 0, 1, ksize=3)     # Ableitung nach der Zeile
+betrag = np.hypot(gs, gz)
+```
+
+$^{*}$ streng genommen eine Korrelation: Bei der Faltung wird der Kern gespiegelt; bei Sobel kehrt das nur das Vorzeichen um.
+
+    --{{0}}--
+Eine Differenz von Nachbarn reagiert auch auf jedes Rauschkorn. Sobel nimmt deshalb die Differenz nicht nur in einer Zeile, sondern in drei Zeilen und mittelt sie, die mittlere doppelt gewichtet. Als drei mal drei Kern ist das das Produkt aus einer Glättung senkrecht und einer Differenz waagerecht. Angewendet wird der Kern als Faltung: Er wandert über das Bild, und jedes Ergebnis ist eine gewichtete Summe der Nachbarschaft. Für die andere Richtung drehen wir den Kern, und aus beiden Ableitungen wird ein Betrag. Das ist unsere erste Nachbarschaftsoperation: Das Ergebnis eines Pixels hängt von seinem Umfeld ab. Vorsicht beim Vergleich der Zahlen: Durch die Gewichte eins, zwei, eins und die fehlende Halbierung liefert cv2.Sobel etwa das Achtfache unserer Ableitung, hier also rund vierhundert. Daran messen sich auch die Schwellen von Canny. Achten Sie auf den Datentyp: Ableitungen sind auch negativ, uint8 würde sie abschneiden.
+
+### Canny
+
+![Drei Bilder: das Graubild; der Gradientenbetrag nach Sobel, an jeder Linie zwei helle Ränder, der Reflex nur als schwacher Schimmer; das Canny-Ergebnis mit dünnen, ein Pixel breiten Kantenlinien um jede Markierung, vom Reflex nur ein kurzer Bogen](images/kanten_canny.png "Gradientenbetrag und Canny an der Draufsicht (erzeugte Darstellung).")
+
+1. glätten (Gauß) – Rauschen dämpfen; `cv2.Canny` macht das **nicht** selbst
+2. Gradient mit Sobel – Betrag und Richtung
+3. **Non-Maximum-Suppression:** quer zur Kante nur das Maximum behalten → 1 px breit
+4. **Hysterese:** über 150 sicher Kante, 50–150 nur, wenn an einer sicheren Kante hängend
+
+```python
+# cv2.Canny glättet nicht selbst – die erzeugte Draufsicht ist schon weich,
+# echte Bilder vorher glätten, z. B. cv2.GaussianBlur(grau, (5, 5), 1.0)
+kanten = cv2.Canny(grau, 50, 150)    # untere und obere Schwelle auf den Gradientenbetrag
+```
+
+    --{{0}}--
+Der Gradientenbetrag zeigt breite, helle Säume um jede Markierung. Canny macht daraus saubere Kantenlinien in vier Schritten. Erst glätten, dann den Gradienten mit Sobel. Das Glätten gehört zum Verfahren, die OpenCV-Funktion erledigt es aber nicht selbst; bei echten Bildern gehört deshalb ein Gaußfilter davor. Unsere erzeugte Draufsicht ist bereits weich, deshalb fehlt er hier. Dann die Non-Maximum-Suppression: Quer zur Kante behalten wir nur das Pixel mit dem größten Betrag, die Kante wird ein Pixel dünn. Zuletzt zwei Schwellen. Was über der oberen liegt, ist sicher eine Kante. Was zwischen beiden liegt, zählt nur, wenn es an einer sicheren Kante hängt. So bleiben schwache Stücke einer echten Linie erhalten, einzelne Rauschpunkte nicht. Und der Reflex? Sein Rand ist weich, die Ableitung klein, Canny findet fast nichts.
+
+### Schwellwert oder Kanten?
+
+<!-- data-type="none" -->
+|                      | Schwellwert (Otsu)          | Kanten (Canny)                         |
+| :------------------- | :-------------------------- | :------------------------------------- |
+| eine Linie ist …     | eine Fläche                 | zwei Kantenlinien                      |
+| fragt nach           | absoluter Helligkeit        | Helligkeitsunterschied                 |
+| Licht ändert sich    | Otsu passt $T$ je Bild an   | Unterschiede schrumpfen mit, Schwellen fest |
+| Streulicht, Schatten | eine Schwelle für alles     | lokal – wirkt nur an Rändern           |
+| weicher Reflex       | helle Fläche                | kaum Kanten                            |
+| harte Schattengrenze, Glanzrand | ganze Fläche fällt unter $T$ | falsche Kante an der Grenze |
+| danach               | Komponenten direkt          | Kanten zur Fläche schließen (Closing)  |
+
+    --{{0}}--
+Beide Verfahren haben ihre Stärken. Der Schwellwert liefert Flächen, mit denen wir gleich weiterrechnen; er fragt aber nach absoluter Helligkeit. Kanten fragen nach Unterschieden, sie sind deshalb gegen Streulicht unempfindlicher und übersehen weiche Reflexe. Dafür zerfällt jede Linie in zwei Kanten, und die müssen wir wieder zu einer Fläche schließen. Welche Wahl besser ist, prüfen wir am Ende an Testfällen.
+
+### Weitere Verfahren: Segmentieren
+
+<!-- data-type="none" -->
+| Verfahren – so funktioniert’s | Stärke | Schwäche | wann sinnvoll |
+| :-------- | :----- | :------- | :------------ |
+| **fester Schwellwert** – eine Schwelle für alle Pixel (`cv2.threshold`) | einfach, vorhersagbar | versagt bei Lichtwechsel | gleichbleibendes Licht |
+| **adaptiver Schwellwert** – vergleicht jedes Pixel mit dem Mittel seines Fensters (`cv2.adaptiveThreshold`) | robust gegen Lichtgefälle und weiche Schatten | Fenster und $C$ wählen; im Inneren breiter heller Flächen ist das Umfeld selbst hell → Inneres fällt weg | Schatten, Streulicht |
+| **Farbe (HSV)** – Bereiche in H, S, V auswählen (`cv2.cvtColor`, `cv2.inRange`) | Weiß = S klein und V groß: trennt Weiß von hellen bunten Flächen | V hängt vom Licht ab; S unzuverlässig bei sehr dunklen, überbelichteten Pixeln und bei Farbstich | farbige Markierungen, Ampeln (Block 3) |
+| **lernbasiert** – ein Netz ordnet jedes Pixel einer Klasse zu | lernt auch schwierige Fälle | braucht gelabelte Bilder und Rechenzeit, schwer nachzuprüfen | wenn Regeln nicht reichen (VL 08) |
+
+<details>
+<summary>Zum Nachlesen: HSV in OpenCV</summary>
+
+![Farbtonskala H von 0 bis 179 wie in OpenCV, Rot an beiden Enden markiert: 0 bis 10 und 170 bis 179, dazwischen Gelb bei 30, Grün bei 60, Blau bei 120](images/hsv_farbton.png "Der Farbton H in OpenCV: Grad durch zwei, Rot liegt an beiden Enden (erzeugte Darstellung).")
+
+```python
+hsv = cv2.cvtColor(bild, cv2.COLOR_BGR2HSV)      # H 0–179 (Grad / 2), S und V 0–255
+rot = cv2.inRange(hsv, (0, 100, 100), (10, 255, 255)) | cv2.inRange(hsv, (170, 100, 100), (179, 255, 255))
+```
+
+</details>
+
+**Frage an Sie:** Links fällt Gegenlicht auf den glänzenden Boden, rechts liegt Schatten. Welche Segmentierung wählen Sie?
+
+    {{1}}
+************************************************************
+
+![Drei Bilder: Draufsicht mit hellem Streulicht links und Schatten rechts; die globale Otsu-Maske mit Schwelle 95, in der links der ganze Boden weiß ist; die adaptive Maske, in der alle Linien sauber erscheinen und vom Reflex nur ein Ring bleibt](images/schwelle_adaptiv.png "Streulicht links, Schatten rechts: eine Schwelle für das ganze Bild gegenüber einer Schwelle je Umgebung (erzeugte Darstellung).")
+
+```python
+maske = cv2.adaptiveThreshold(grau, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY,
+                              25, -15)   # Fenster 25 × 25, Pixel muss 15 heller sein als sein Umfeld
+```
+
++ lokal entscheiden: adaptiver Schwellwert oder Kanten – Otsu macht links den Boden weiß
+
+************************************************************
+
+    --{{0}}--
+Neben den beiden Verfahren im Detail gibt es weitere, die Sie kennen sollten, um selbst zu wählen. Eine feste Schwelle ist einfach, aber lichtempfindlich. Der adaptive Schwellwert vergleicht jedes Pixel mit seiner Umgebung. Farbe im HSV-Raum brauchen wir für Ampeln; bei weißen Linien hilft sie nur über Sättigung und Helligkeit. Und lernbasierte Verfahren kommen in VL 08. Jetzt eine Situation: links Gegenlicht auf glänzendem Boden, rechts Schatten. Welche Segmentierung nehmen Sie?
+
+    --{{1}}--
+Eine globale Schwelle kann das nicht, denn der Boden links ist heller als die Linie rechts; Otsu macht links den halben Boden weiß. Helfen kann alles, was lokal entscheidet: der adaptive Schwellwert mit einem Fenster, das breiter ist als eine Linie, oder Kanten.
+
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
+
+`T, maske = cv2.threshold(grau, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)`. Was steht in `T`?
+
+[( )] immer 0, die übergebene Schwelle
+[(X)] die Schwelle, die Otsu aus dem Histogramm gewählt hat
+[( )] die Anzahl der weißen Pixel
+***
+Mit `THRESH_OTSU` wird die übergebene Schwelle ignoriert. `T` verrät, welche Schwelle tatsächlich verwendet wurde – nützlich für das Log.
+***
+
+Warum liefert eine Kantensuche zwei Linien, wo im Bild nur eine weiße Fahrbahnlinie ist?
+
+[( )] Canny verdoppelt jede Kante zur Sicherheit.
+[(X)] Die Helligkeit ändert sich an beiden Rändern der Linie – einmal hell werdend, einmal dunkel werdend.
+[( )] Sobel rechnet in zwei Richtungen.
+***
+Die Ableitung schlägt an jedem Rand aus, mit entgegengesetztem Vorzeichen. Im Inneren der Linie ist sie null.
+***
+
+Woraus besteht der Sobel-Kern $G_s$?
+
+[(X)] aus einer Differenz quer zur Kante und einer Glättung entlang der Kante
+[( )] aus zwei Glättungen
+[( )] aus einem Mittelwert über alle neun Pixel
+***
+Zeile $(-1\ 0\ 1)$ bildet die Differenz, Spalte $(1\ 2\ 1)$ mittelt über drei Zeilen und dämpft so das Rauschen.
+***
+
+Ordnen Sie jedem Bildinhalt seine Lage im HSV-Raum zu.
+
+<!-- data-randomize -->
+- [[S klein, V groß] [V klein] [H bei 0–10 oder 170–179, S und V groß]]
+- [       (X)            ( )                ( )                  ]  weiße Linie
+- [       ( )            (X)                ( )                  ]  schwarzer Boden
+- [       ( )            ( )                (X)                  ]  rote Ampel
+***
+Weiß und Schwarz haben keinen Farbton, sie unterscheiden sich nur in V. Rot braucht zwei H-Bereiche, weil es an beiden Enden des Farbkreises liegt.
+***
+
+</details>
+
+## Morphologie
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style B fill:#ffa600,stroke:#b37400,color:#000
+```
+
++ Maske nach dem Schwellwert: **30** zusammenhängende Flächen – erwartet etwa **9**
++ **Nachbarschaftsoperation:** jedes Pixel mit seinem Umfeld
+
+$$
+\text{Erosion: } \min_{(i,j) \in \text{Kern}} m(z+i,\ s+j) \qquad
+\text{Dilatation: } \max_{(i,j) \in \text{Kern}} m(z+i,\ s+j)
+$$
+
+![Drei Pixelraster 11 mal 13: die Maske mit einer drei Pixel breiten Linie mit einer Lücke, einem einzelnen Störpixel und einem kleinen Quadrat; nach der Erosion bleiben nur dünne Reste der Linie und ein Pixel des Quadrats, das Störpixel ist weg; nach der Dilatation sind alle Formen um ein Pixel gewachsen, die Lücke ist zu](images/morph_raster_1.png "Erosion und Dilatation mit einem 3 × 3-Kern: Minimum und Maximum über das Fenster (erzeugte Darstellung).")
+
+    --{{0}}--
+Die Maske hat dreißig Flächen statt neun, der Rest ist Staub. Stufe fünf räumt auf, wieder mit einer Nachbarschaftsoperation wie beim Sobel-Kern: Ein Fenster wandert über das Bild, nur nehmen wir jetzt keine gewichtete Summe. Die Erosion nimmt das Minimum: Ist ein Nachbar schwarz, wird das Pixel schwarz, jede Form verliert eine Randschicht. Die Dilatation nimmt das Maximum, jede Form wächst. Was bleibt nach einer Erosion mit drei mal drei von einem Staubkorn aus zwei mal zwei Pixeln, und was von einer sieben Pixel breiten Linie?
+
+### Opening und Closing
+
+![Drei Pixelraster: die Maske; nach dem Opening ist das Störpixel verschwunden, Linie und Quadrat haben ihre alte Form; nach dem Closing ist die Lücke in der Linie geschlossen, das Störpixel aber noch da](images/morph_raster_2.png "Opening und Closing mit 3 × 3: Erosion und Dilatation hintereinander (erzeugte Darstellung).")
+
+```python
+kern = np.ones((3, 3), np.uint8)
+offen = cv2.morphologyEx(maske, cv2.MORPH_OPEN, kern)    # erst erodieren, dann dilatieren
+zu    = cv2.morphologyEx(maske, cv2.MORPH_CLOSE, kern)   # erst dilatieren, dann erodieren
+```
+
++ Opening entfernt helle Flecken, in die der Kern nicht passt
++ Closing schließt dunkle Lücken, schmaler als der Kern – auch die Lücke zwischen zwei Kanten
+
+    --{{0}}--
+Das Staubkorn ist weg, die Linie nur schmaler. Dilatieren wir danach mit demselben Kern, bekommen die Formen ihre Größe zurück, Verschwundenes bleibt weg. Das ist das Opening. Umgekehrt heißt es Closing: Es schließt schmale Lücken, etwa eine abgeriebene Stelle oder den Raum zwischen den beiden Kanten einer Linie.
+
+### Die Kerngröße wählen
+
++ Opening: Störung < Kern ≤ Linienbreite (7 px) → hier 3 × 3
++ Closing: Kern < Lücke, die erhalten bleiben soll – Strichlücke 40 px
++ Closing für Kanten: Abstand der beiden Kanten einer Linie (≈ 6 px) < Kern < Abstand Haltelinie–Randlinie (6 px) < Strichlücke – hier nicht beides erfüllbar
++ die geschlossene Fläche ist 8–9 px breit statt 7 – Breitenregel daran anpassen
+
+**Frage an Sie:** Jemand flickt Lücken mit einem Closing, dessen Kern 45 Pixel hoch ist. Was passiert mit der Mittellinie?
+
+    {{1}}
+************************************************************
+
+![Vier Masken: nach dem Schwellwert mit Staub; nach Opening 3 mal 3 sauber; nach Opening 9 mal 9 sind alle Fahrbahnlinien verschwunden, nur Haltelinie, Papier und Reflex bleiben; nach Closing mit einem 45 Pixel hohen Kern ist die gestrichelte Mittellinie eine durchgehende Linie](images/morph_maske.png "Die Kerngröße entscheidet: zu kleiner, passender und zu großer Kern (erzeugte Darstellung).")
+
+> [!WARNING]
+> **Stolperfalle – zu großer Kern:** Ein Closing, dessen Kern größer ist als die Strichlücke, verbindet die Striche der Mittellinie zu einer langen Linie – Ihr Programm hält sie dann für eine Randlinie. Ein Opening, dessen Kern breiter ist als die Linie, löscht die Linie.
+
+************************************************************
+
+    --{{0}}--
+Der Opening-Kern muss größer sein als jede Störung und darf nicht breiter sein als die Linie: hier sieben Pixel Linie, Staubkörner von ein bis zwei Pixeln. Das Klümpchen aus fünf mal fünf Pixeln übersteht das Opening; es fällt später über seine Fläche heraus. Und in die andere Richtung: Jemand flickt Lücken mit einem Closing, dessen Kern fünfundvierzig Pixel hoch ist. Was wird aus der gestrichelten Mittellinie?
+
+    --{{1}}--
+Die Strichlücken sind vierzig Pixel lang, der Kern ist länger. Im Closing-Bild ist die Mittellinie durchgehend und sieht aus wie eine Randlinie. Umgekehrt löscht ein Opening mit neun mal neun alle Fahrbahnlinien, übrig bleiben ausgerechnet Haltelinie, Papier und Reflex. Die Kerngröße folgt aus den Maßen der Fahrbahn, im Schrägbild sogar je Zeile verschieden. Wer Kanten zu Flächen schließen will, braucht einen Kern größer als der Abstand der beiden Kanten, etwa sechs Pixel, aber kleiner als jeder Abstand, der erhalten bleiben soll. Die Haltelinie endet aber schon sechs Pixel vor der Randlinie. Beides geht hier nicht zugleich.
+
+### Weitere Verfahren: Bereinigen
+
+<!-- data-type="none" -->
+| Verfahren – so funktioniert’s | Stärke | Schwäche | wann sinnvoll |
+| :-------- | :----- | :------- | :------------ |
+| **Medianfilter vorab** – jedes Pixel wird zum Median seines Fensters (`cv2.medianBlur`) | entfernt einzelne Ausreißerpixel, Kanten bleiben scharf | rechenaufwendiger; dünne Linien leiden bei großem Kern | verrauschte Bilder vor dem Schwellwert |
+| **Gaußfilter vorab** – gewichteter Mittelwert, Mitte zählt mehr (`cv2.GaussianBlur`) | dämpft Rauschen, Standard vor Kantensuche | verwischt Kanten | vor Sobel oder Canny |
+| **Flächenfilter auf Komponenten** – nach dem Zerlegen alle Komponenten unter einer Mindestfläche verwerfen (`stats[:, cv2.CC_STAT_AREA]`) | entfernt Störungen jeder Form, Linien bleiben unberührt | erst nach dem Zerlegen; kleine echte Stücke gehen mit | Staub, der größer ist als jeder sinnvolle Kern |
+
+    --{{0}}--
+Morphologie ist nicht der einzige Weg. Man kann schon vor dem Segmentieren glätten, mit einem Median gegen einzelne Ausreißerpixel oder mit einem Gauß vor der Kantensuche. Oder man lässt den Staub stehen und wirft ihn nach dem Zerlegen über seine Fläche hinaus. Die Filter selbst finden Sie im Selbststudium.
+
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
+
+Nach dem Opening sind alle Fahrbahnlinien aus der Maske verschwunden, die Haltelinie ist noch da. Was ist die wahrscheinlichste Ursache?
+
+[( )] Der Schwellwert ist zu niedrig.
+[(X)] Der Kern ist breiter als die Fahrbahnlinien, aber schmaler als die Haltelinie.
+[( )] Es wurde Closing statt Opening verwendet.
+***
+Ein Opening behält nur Bereiche, in die der Kern ganz hineinpasst. 7-px-Linien überstehen einen 9 × 9-Kern nicht, die 10 px breite Haltelinie schon.
+***
+
+In welcher Reihenfolge arbeitet ein Opening?
+
+[(X)] erst Erosion, dann Dilatation
+[( )] erst Dilatation, dann Erosion
+***
+Die Erosion entfernt kleine helle Flecken, die Dilatation gibt den übrigen Formen ihre Größe zurück.
+***
+
+</details>
+
+## Zusammenhangskomponenten und Form
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style Z fill:#ffa600,stroke:#b37400,color:#000
+```
+
+**Zusammenhangskomponente:** alle weißen Pixel, die über weiße Nachbarn miteinander verbunden sind
+
++ **globale Operation:** ob zwei Pixel zusammengehören, kann vom ganzen Bild abhängen
+
+![Zwei Pixelraster mit derselben treppenförmigen, schrägen Linie aus zehn Pixeln: bei 4er-Nachbarschaft fünf Komponenten, bei 8er-Nachbarschaft eine; daneben je eine Schablone der Nachbarn](images/nachbarschaft.png "Dieselben Pixel, zwei Nachbarschaften (erzeugte Darstellung).")
+
++ 4er-Nachbarschaft: nur über Kanten verbunden
++ 8er-Nachbarschaft: auch über Ecken – OpenCV-Standard
+
+    --{{0}}--
+Stufe sechs macht aus Pixeln Dinge. Zwei Pixel gehören zusammen, wenn man über weiße Nachbarn vom einen zum anderen wandern kann. Das ist die dritte Operationsart: eine globale Operation, denn die Kette kann quer durchs Bild laufen. Wer ist Nachbar? Mit vier Nachbarn zerfällt die schräge Treppe in fünf Stücke, mit acht bleibt sie eine Linie. Wir nehmen acht, wie OpenCV.
+
+### Label-Bild und `stats`
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 300px;">
+
+![Label-Bild der bereinigten Maske: neun Flächen in verschiedenen Farben mit ihren Nummern 1 bis 9 und gestrichelten Rahmen, der Hintergrund schwarz](images/label_bild.png "Label-Bild nach dem Opening: neun Komponenten (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 300px;">
+
+```python
+n, labels, stats, centroids = cv2.connectedComponentsWithStats(offen, connectivity=8)
+n                                  # 10: neun Komponenten + Hintergrund
+labels[150, 140]                   # 8 – das Papier
+stats[8]                           # [125 137  31  27 517]
+#                                     x   y   w   h  Fläche
+x, y = stats[8, :2]                # linke obere Ecke des Rahmens (Spalte, Zeile)
+cx, cy = centroids[8]              # Schwerpunkt (x, y) = (140.0, 150.0)
+for i in range(1, n):              # Label 0 ist der Hintergrund
+    pixel = labels == i            # Maske genau dieser Komponente
+```
+
+</div>
+
+</section>
+
+    --{{0}}--
+OpenCV zerlegt die Maske mit einem Aufruf: Anzahl, Label-Bild, die Tabelle stats und die Schwerpunkte. Label null ist der Hintergrund; wer die Schleife bei null beginnt, hält den Boden für eine riesige Linie. In stats stehen Rahmen und Fläche, Rahmenecke und Schwerpunkt kommen als x und y. Für eine einzelne Komponente bauen wir wieder eine Maske: labels gleich i.
+
+### Formmerkmale
+
+<!-- data-type="none" -->
+| Merkmal | Frage | Herkunft |
+| :------ | :---- | :------- |
+| Fläche  | groß genug? | `stats[i, cv2.CC_STAT_AREA]` |
+| Länge   | wie lang?   | Streuung entlang der Hauptachse |
+| Breite  | wie dick?   | Streuung quer dazu |
+| Winkel  | längs oder quer zur Fahrtrichtung? | Richtung der Hauptachse |
+
+**Erster Versuch:** Länge = Diagonale aus den Spannweiten
+
+```python
+zeilen, spalten = np.nonzero(labels == i)
+laenge = np.hypot(np.ptp(zeilen), np.ptp(spalten))   # Strich (Label 7): 40 px · Papier (Label 8): 40 px
+```
+
+    --{{0}}--
+Hier liegt der Kern der Leitfrage. Alle Komponenten sind gleich weiß, also unterscheiden wir sie an der Form: Wie groß, wie lang, wie dick, längs oder quer? Für die Länge liegt die Diagonale aus den Spannweiten nahe. Dann stutzen wir: Strich und Papier kommen beide auf vierzig Pixel.
+
+### Orientierung einer Komponente
+
+    {{0-1}}
+************************************************************
+
+![Links der Strich aus der Szene (Label 7) mit Fläche 279, Rahmen 11 mal 40 und Diagonale 40; rechts das Papier aus der Szene (Label 8) mit Fläche 517, Rahmen 31 mal 27 und Diagonale 40; Rahmen und Diagonale eingezeichnet](images/orientierung_1.png "Schritt 1: Rahmen und Diagonale sehen nur die äußersten Pixel (erzeugte Darstellung).")
+
+**1 · Rahmen und Diagonale versagen**
+
++ Diagonale: Strich (Label 7) 40 px, Papier (Label 8) 40 px – gleich
++ der Rahmen sieht nur die äußersten Pixel, nicht, wie sie verteilt sind
+
+************************************************************
+
+    {{1-2}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 300px;">
+
+![Dieselben Flächen, jedes Pixel als Punkt, darüber eine orange Ellipse der Streuung und gestrichelt die Hauptachse: beim Strich lang und schmal, beim Papier fast rund; darüber Varianzen, Kovarianz und Eigenwerte](images/orientierung_2.png "Schritt 2: Pixel als Punktwolke, ihre Streuung als Ellipse (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**2 · Pixel als Punktwolke**
+
+$$
+C = \begin{pmatrix} \operatorname{Var}(s) & \operatorname{Kov}(s, z) \\ \operatorname{Kov}(s, z) & \operatorname{Var}(z) \end{pmatrix}
+$$
+
++ $\operatorname{Var}(s)$: wie weit die Pixel seitlich streuen
++ $\operatorname{Var}(z)$: wie weit sie in Fahrtrichtung streuen
++ $\operatorname{Kov}(s, z)$: ob große Zeile mit kleiner oder großer Spalte einhergeht – also die Schräglage
++ Eigenvektor zum größten Eigenwert $\lambda_1$: Richtung der größten Streuung = **Hauptachse**
+
+</div>
+
+</section>
+
+************************************************************
+
+    {{2}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 300px;">
+
+![Dieselben Flächen mit Hauptachse als orangem und Nebenachse als blauem Doppelpfeil: Strich Länge 40, Breite 7,0, Winkel 6 Grad; Papier Länge 26, Breite 19,9, Winkel 66 Grad](images/orientierung_3.png "Schritt 3: Länge und Breite aus den Eigenwerten (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**3 · Von der Varianz zur Länge**
+
+Pixel gleichmäßig auf einer Strecke der Länge $L$:
+
+$$
+\operatorname{Var} = \frac{1}{L}\int_{-L/2}^{L/2} u^2\,du = \frac{L^2}{12}
+\ \Rightarrow\ L = \sqrt{12\,\lambda_1},\quad B = \sqrt{12\,\lambda_2}
+$$
+
++ Probe Breite: $\lambda_2 \approx 4{,}1$ → $\sqrt{12 \cdot 4{,}1} \approx 7{,}0$ px ✓
+
+```python
+C = np.cov(np.vstack([spalten, zeilen]))
+ew, ev = np.linalg.eigh(C)         # Eigenwerte aufsteigend
+laenge = np.sqrt(12 * ew[1])
+breite = np.sqrt(12 * ew[0])
+ds, dz = ev[:, 1]                  # Spalte 1 = Eigenvektor zum größten Eigenwert
+winkel = np.degrees(np.arctan2(abs(ds), abs(dz)))  # abs: Vorzeichen des Eigenvektors ist beliebig
+```
+
+</div>
+
+</section>
+
+************************************************************
+
+    --{{0}}--
+Nehmen wir die beiden Komponenten aus unserer Szene, Strich und Papier: Ihre Diagonale ist gleich, denn der Rahmen kennt nur die äußersten Pixel. Wir wollen wissen, in welche Richtung sich die Pixel erstrecken und wie weit sie quer dazu streuen.
+
+    --{{1}}--
+Wir betrachten die Pixelkoordinaten als Punktwolke und fassen ihre Streuung in einer zwei mal zwei Matrix zusammen, der Kovarianzmatrix. Auf der Diagonale stehen die Varianzen, seitlich und in Fahrtrichtung. Daneben die Kovarianz: Sie ist groß, wenn mit wachsender Zeile auch die Spalte wächst oder fällt, sie misst also die Schräglage. Es ist dieselbe Kovarianz wie in den Nachrichtenfeldern aus VL 04, nur beschreibt sie hier die Form der Pixelmenge, nicht die Unsicherheit einer Messung. Die orange Ellipse zeichnet diese Streuung. Ihre lange Achse zeigt in die Richtung der größten Streuung. Mathematisch ist das der Eigenvektor zum größten Eigenwert, und der Eigenwert ist die Varianz in dieser Richtung.
+
+    --{{2}}--
+Liegen die Pixel gleichmäßig auf einer Strecke der Länge L, ergibt das Integral L Quadrat durch zwölf. Also ist die Länge die Wurzel aus zwölfmal dem großen Eigenwert, die Breite dasselbe mit dem kleinen. Probe: Zwölf mal vier ist achtundvierzig, die Wurzel knapp sieben, genau die Linienbreite. Jetzt trennen sich die beiden: Strich vierzig mal sieben, Papier sechsundzwanzig mal zwanzig. Die Hauptachse liefert noch den Winkel zur Fahrtrichtung.
+
+### Einteilen: Aufgabe im Hörsaal
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
+
+<div style="flex: 3; min-width: 300px;">
+
+**Aufgabe:** Teilen Sie die sechs Komponenten ein. Was ist was?
+
+<!-- data-type="none" -->
+| Komponente | Fläche (px) | Länge (px) | Breite (px) | Winkel |
+| :--------: | ----------: | ---------: | ----------: | -----: |
+| A          | 688         | 69         | 10,0        | 84°    |
+| B          | 279         | 40         | 7,0         | 6°     |
+| C          | 901         | 37         | 23,6        | 60°    |
+| D          | 21          | 5          | 4,5         | –      |
+| E          | 1405        | 201        | 7,0         | 6°     |
+| F          | 517         | 26         | 19,9        | 66°    |
+
+Zur Auswahl: Strich · Randlinie · Haltelinie · Papier · Reflex · Staub
+
+**Szenenwerte** (nur diese erzeugte Szene): Linienbreite 7 px · Strichlänge 40 px · Mindestfläche 50 px
+
+**Klassen dieser Regel**
+
++ Störung: zu klein · Fleck: zu breit für eine Linie
++ Querlinie: quer zur Fahrtrichtung · Stummel: am Bildrand abgeschnittener oder zerfallener Rest, zu unsicher für die Gerade
+
+</div>
+
+<div style="flex: 2; min-width: 240px;">
+
+**Eine mögliche Regel** – relativ zu den Fahrbahnmaßen
+
+```mermaid @mermaid
+flowchart TD
+  Q1{"Fläche < Mindestfläche?"} -->|ja| ST["Störung"]
+  Q1 -->|nein| Q2{"Breite > 2 × Linienbreite?"}
+  Q2 -->|ja| FL["Fleck"]
+  Q2 -->|nein| Q3{"Winkel ≥ 45°?"}
+  Q3 -->|ja| QL["Querlinie"]
+  Q3 -->|nein| Q4{"Länge < 0,6 × Strichlänge?"}
+  Q4 -->|ja| SM["Stummel"]
+  Q4 -->|nein| Q5{"Länge ≤ 1,5 × Strichlänge?"}
+  Q5 -->|ja| SR["Strich"]
+  Q5 -->|nein| RL["Randlinie"]
+```
+
+</div>
+
+</section>
+
+    {{1}}
+************************************************************
+
+<!-- data-type="none" -->
+| A | B | C | D | E | F |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| Haltelinie → Querlinie | Strich | Reflex → Fleck | Staub → Störung | Randlinie | Papier → Fleck |
+
++ für diese erzeugte Szene: Fläche < 50 px · Breite > 14 px · Länge < 24 px · Länge ≤ 60 px
++ ohne Breite: Papier (66°) und Reflex (60°) wären Querlinien
++ Winkel vor der Länge: bei 65 % Licht franst die Haltelinie auf 50 px aus – sonst ein „Strich“
+
+> [!IMPORTANT]
+> **Merke:** Mittel- und Randlinie unterscheidet man nicht an der Helligkeit, sondern an der Form: Fläche, Länge, Breite und Winkel jeder Zusammenhangskomponente.
+
+************************************************************
+
+    --{{0}}--
+Jetzt Sie, drei Minuten, gern zu zweit. Vor Ihnen stehen die Merkmale von sechs Komponenten aus unserem Bild. Ordnen Sie zu. Daneben steht eine mögliche Regel. Ihre Schwellen sind relativ zu den Maßen der Fahrbahn formuliert; die Werte dieser erzeugten Szene stehen unter der Tabelle. Prüfen Sie, ob die Regel zu denselben Antworten kommt wie Ihr Auge.
+
+    --{{1}}--
+D ist zu klein, Staub. C und F sind breiter als jede Linie, Reflex und Papier. A steht fast quer, die Haltelinie. B ist vierzig mal sieben, ein Strich, E zweihundert lang und längs, die Randlinie. In Pixeln heißt die Regel für diese erzeugte Szene: Fläche unter fünfzig, Breite über vierzehn, Stummel unter vierundzwanzig, Strich bis sechzig Pixel. Für Ihre Kamera und Ihre Ansicht gelten andere Zahlen. Die Reihenfolge ist nicht beliebig: Bei schwachem Licht franst die Haltelinie auf fünfzig Pixel aus und ginge ohne vorherige Winkelprüfung als Strich durch. Damit ist die Leitfrage beantwortet: Die Helligkeit trennt Markierung und Boden, unterscheiden können wir die Markierungen nur an ihrer Form.
+
+### Einteilung als Code
+
+```python
+zeilen, spalten = np.nonzero(labels == i)
+laenge, breite, winkel = hauptachse(zeilen, spalten)     # Rechnung von der Folie „Orientierung“
+if winkel >= 45:                                         # eine Regel: quer zur Fahrtrichtung
+    klasse[i] = 'Querlinie'
+```
+
++ Merkmale, Reihenfolge und Schwellen wählen Sie selbst – und begründen sie
++ Schwellen hängen von Maßstab und Ansicht ab: in der Draufsicht fest, im Schrägbild je Zeile
++ prüfen an Testfällen statt raten → „Varianten vergleichen“
+
+    --{{0}}--
+Im Code wird aus jeder Frage des Entscheidungswegs eine Bedingung, hier nur die Winkelprüfung. Welche Merkmale Sie nehmen, in welcher Reihenfolge und mit welchen Schwellen, entscheiden Sie in Ihrem Team. Begründen Sie die Werte aus den Maßen der Strecke und prüfen Sie sie an Testfällen; wie das geht, zeigen wir gleich.
+
+### Weitere Verfahren: Zerlegen und auswählen
+
+<!-- data-type="none" -->
+| Verfahren – so funktioniert’s | Stärke | Schwäche | wann sinnvoll |
+| :-------- | :----- | :------- | :------------ |
+| **Konturen** – Umriss jeder Fläche als Punktfolge (`cv2.findContours`, mit Hierarchie) | daraus Umfang und umschließende Formen | Umriss statt Pixelmenge; eine Fläche mit Loch hat zwei Umrisse, die Hierarchie sagt, welcher innen liegt | Form über den Umriss beschreiben |
+| **Sliding Window** – Startspalte aus dem Spaltenhistogramm des unteren Bildteils, dann Fenster für Fenster nach oben, jedes um den Schwerpunkt seiner Pixel | folgt Kurven, verträgt Lücken | braucht einen guten Start; kann auf die Nachbarlinie springen | gekrümmte Linien in der Draufsicht |
+| **Hough-Transformation** – jedes Kantenpixel stimmt für alle Geraden durch sich ab (`cv2.HoughLinesP`) | zerlegt und liefert das Linienmodell in einem Schritt; robust gegen Lücken | nur einfache Formen; Raster und Rechenzeit; unterscheidet Strich und Rand nicht | gerade Linien im Kantenbild |
+
+    --{{0}}--
+Komponenten sind ein Weg, die Maske zu zerlegen. Konturen beschreiben jede Fläche über ihren Umriss. Ein Sliding Window sucht unten im Bild den Anfang einer Linie und folgt ihr dann Fenster für Fenster nach oben, das verträgt Lücken und Kurven. Die Hough-Transformation lässt jedes Kantenpixel für alle Geraden abstimmen, die durch es hindurchgehen; die Gerade mit den meisten Stimmen gewinnt. Sie zerlegt und liefert zugleich das Linienmodell, überspringt also Stufe sechs und sieben in einem Schritt.
+
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
+
+`n, labels, stats, centroids = cv2.connectedComponentsWithStats(maske)`. Was beschreibt `stats[0]`?
+
+[( )] die größte Linie im Bild
+[( )] die zuerst gefundene Komponente
+[(X)] den Hintergrund
+***
+Label 0 ist alles Schwarze. Schleifen über die Komponenten beginnen deshalb bei 1.
+***
+
+Eine Komponente hat Fläche 600, Länge 75, Breite 8, Winkel 4°. Was ergibt die Regel aus der Hörsaalaufgabe?
+
+[( )] Strich
+[(X)] Randlinie
+[( )] Querlinie
+***
+Groß genug, schmal, längs und länger als 1,5 × Strichlänge – in dieser Szene 60 px. Stammt sie aus zwei verschmolzenen Strichen, sieht die Regel das nicht – siehe Closing.
+***
+
+Für die Länge nehmen wir $\sqrt{12\,\lambda_1}$. Woher kommt die 12?
+
+[( )] aus der 3 × 3-Nachbarschaft
+[(X)] aus der Varianz einer gleichmäßig belegten Strecke: $L^2/12$
+[( )] ein Erfahrungswert
+***
+$\frac{1}{L}\int_{-L/2}^{L/2} u^2\,du = L^2/12$. Nach $L$ aufgelöst: $L = \sqrt{12 \cdot \text{Varianz}}$.
+***
+
+Warum verbindet OpenCV standardmäßig auch über Ecken (8er-Nachbarschaft)?
+
+[(X)] Schräge, dünne Linien hängen oft nur an Ecken zusammen und würden sonst zerfallen.
+[( )] Weil das schneller zu berechnen ist.
+[( )] Weil die 4er-Nachbarschaft mehr Störpixel liefert.
+***
+Mit vier Nachbarn zerfällt eine treppenförmige Linie in kurze Stücke, die wie Striche aussehen.
+***
+
+</details>
+
+## Von Pixeln zur Linie
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style M fill:#ffa600,stroke:#b37400,color:#000
+```
+
+```python
+striche = [i for i in klasse if klasse[i] == 'Strich']
+zeilen, spalten = np.nonzero(np.isin(labels, striche))
+a, b = np.polyfit(zeilen, spalten, 1)      # spalte = a · zeile + b  →  a = −0,105, b = 116,8
+spalte_unten = np.polyval([a, b], 199)     # Lage der Mittellinie direkt vor dem Roboter
+```
+
++ kleinste Fehlerquadrate: $\sum_k \big(s_k - (a\,z_k + b)\big)^2 \to \min$
++ Querlinie: Gerade sinnlos → Schwerpunkt aus `centroids`
+
+    --{{0}}--
+Stufe sieben macht aus Pixeln eine Linie. np.polyfit legt eine Ausgleichsgerade durch alle Strichpixel, so dass die Summe der quadrierten Abweichungen am kleinsten wird. Für die Haltelinie genügt der Schwerpunkt. Auffällig ist nur: Wir machen die Spalte zur Funktion der Zeile.
+
+### Warum `spalte = f(zeile)`?
+
+![Zwei Draufsichten einer geraden Fahrbahn mit denselben blau markierten Strichpixeln: links die Gerade spalte gleich f von zeile, sie liegt genau auf den Strichen; rechts die Gerade zeile gleich f von spalte, sie liegt waagerecht quer über dem Bild](images/gerade_richtung.png "Roboter fährt genau geradeaus: dieselben Pixel, zwei Ansätze (erzeugte Darstellung).")
+
++ zu jeder Zeile **eine** Spalte – `polyfit` misst Abstände nur in der abhängigen Größe
++ Zeile wächst nach hinten, Spalte nach rechts (VL 06): $x = 0{,}62\,\text{m} - \text{zeile} \cdot 2{,}5\,\text{mm}$, $y = (140 - \text{spalte}) \cdot 2{,}5\,\text{mm}$
++ → `spalte = f(zeile)` ist $y = f(x)$ in `base_footprint`
+
+    --{{0}}--
+Fährt der Roboter geradeaus, stehen die Striche senkrecht. Zu jeder Zeile gehört eine Spalte, zu einer Spalte aber die ganze Linie, und polyfit liefert dann eine waagerechte Gerade quer durchs Bild. polyfit misst Fehler nur in der abhängigen Größe, die muss quer zur Linie liegen. In Roboterkoordinaten ist das y als Funktion von x, die Abweichung zur Seite über dem Weg nach vorn.
+
+### Ein Ausreißer kippt die Gerade
+
+**Frage an Sie:** Ein Stück der Randlinie (rot) wurde fälschlich als Strich eingeteilt. Wohin kippt die Gerade?
+
+    {{0-1}}
+************************************************************
+
+![Draufsicht mit blau markierten Strichpixeln der Mittellinie und einem rot markierten Stück der rechten Randlinie](images/gerade_ausreisser_1.png "Zwei Striche, ein Stummel und ein falsch eingeteiltes Randlinienstück (erzeugte Darstellung).")
+
+************************************************************
+
+    {{1}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 3; min-width: 300px;">
+
+![Wie zuvor mit zwei Geraden: gestrichelt blau nur durch die Striche, sie liegt auf der Mittellinie; orange mit dem Randlinienstück, sie liegt etwa ein Drittel des Wegs zur Randlinie daneben](images/gerade_ausreisser_2.png "Ein falsches Stück zieht die Gerade um 26 bis 32 px zur Seite (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 2; min-width: 260px;">
+
++ Mittel- und Randlinie: 88 px = 22 cm auseinander
++ Versatz 26–32 px = 6,5–8 cm – ein Drittel des Wegs zur Randlinie
++ im Fit: 837 Pixel = 555 Strichpixel + 282 vom Randstück
++ **Konsens zählen:** Pixel höchstens 4 px neben der Geraden
+  + gekippte Gerade: 0 von 837
+  + Kandidat durch nur einen Strich: 548
+
+</div>
+
+</section>
+
+************************************************************
+
+    --{{0}}--
+Erinnern Sie sich an die Bruchstücke der Randlinie bei schwachem Licht? Nehmen wir an, ein solches Stück ist als Strich durchgegangen. Es hat halb so viele Pixel wie beide Striche zusammen und liegt zweiundzwanzig Zentimeter weiter rechts. Wohin kippt die Gerade?
+
+    --{{1}}--
+Sie wandert sechseinhalb bis acht Zentimeter nach rechts, ein Drittel des Wegs zur Randlinie, und liegt auf keiner Linie mehr. Die Ausgleichsgerade ist ein Mittelwert, jedes Pixel zieht mit. Wie beim Sigma in VL 04 ziehen wenige weite Werte den Mittelwert, und robust wird es, wenn wir zählen statt mitteln: Wir legen eine Kandidatengerade zum Beispiel durch nur einen Strich und zählen die Pixel, die höchstens vier Pixel daneben liegen. Dieser Kandidat sammelt fünfhundertachtundvierzig Unterstützer, die gekippte Gerade keinen.
+
+### Weitere Verfahren: Linienmodell
+
+<!-- data-type="none" -->
+| Verfahren – so funktioniert’s | Stärke | Schwäche | wann sinnvoll |
+| :-------- | :----- | :------- | :------------ |
+| **RANSAC** – zufällige Minimalstichproben, Kandidat mit dem größten Konsens gewinnt | ignoriert Ausreißer | zufällig; Toleranz und Zahl der Versuche wählen | wenn Fehleinteilungen vorkommen (VL 09) |
+| **Hough-Gerade** – siehe Stufe 6, liefert direkt Geraden (`cv2.HoughLines`) | mehrere Geraden zugleich, robust gegen Lücken | nur Geraden; Genauigkeit hängt vom Winkelraster ab | Kantenbild mit mehreren Linien |
+| **Parabel oder Spline** – Polynom höheren Grades (`np.polyfit(..., 2)`) | folgt Kurven | braucht lange Stücke, schwingt an den Enden | Kurven |
+| **Tracking** – Modell des letzten Bildes als Startwert und Suchbereich, später mit Kalman-Filter (VL 10/11) | glättet, überbrückt Lücken | reagiert träge, ein Fehler kann sich festsetzen | Fahrt: bei ≈ 20 Hz und 0,22 m/s ≈ 1,1 cm je Bild (VL 04) |
+
+**Brücke zu Stufe 8**
+
++ die Gerade beschreibt die Mittellinie, nicht die Spurmitte – welche Linie zur eigenen Spur gehört und wie daraus die Lage folgt: Stufe 8, morgen
++ in einer Strichlücke das Modell auswerten (`np.polyval`), nicht Pixel ablesen
+
+    --{{0}}--
+Aus der Konsens-Idee wird in VL 09 RANSAC. Daneben gibt es die Hough-Gerade, Parabeln oder Splines für Kurven und das Verfolgen der Linie über mehrere Bilder. Bei zwanzig Bildern pro Sekunde und 0,22 Metern pro Sekunde fährt der Roboter rund 1,1 Zentimeter je Bild, das kennen Sie aus VL 04. Die Linie ändert sich von Bild zu Bild also kaum, das letzte Ergebnis ist eine gute Vorhersage. Und noch eine Brücke: Unsere Gerade beschreibt die Mittellinie, nicht die Spurmitte. Welche Linie zu Ihrer Spur gehört und wie daraus die Lage folgt, ist Stufe acht, morgen. Wo gerade eine Strichlücke ist, werten Sie dafür das Modell aus, statt nach Pixeln zu suchen.
+
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
+
+Der Roboter fährt genau geradeaus, die Mittellinie steht senkrecht in der Draufsicht. Welcher Aufruf liefert eine brauchbare Gerade?
+
+[(X)] `np.polyfit(zeilen, spalten, 1)`
+[( )] `np.polyfit(spalten, zeilen, 1)`
+***
+Zu jeder Zeile gehört eine Spalte, aber nicht umgekehrt. `polyfit` misst Abweichungen in der abhängigen Größe; die muss quer zur Linie liegen.
+***
+
+Ein falsch eingeteiltes Stück der Randlinie geht in die Ausgleichsgerade ein. Was passiert?
+
+[( )] fast nichts, ein Stück unter vielen fällt kaum ins Gewicht
+[(X)] die Gerade verschiebt und dreht sich deutlich zum Ausreißer hin
+[( )] `np.polyfit` erkennt den Ausreißer und ignoriert ihn
+***
+Kleinste Quadrate mitteln: Weit entfernte Pixel ziehen sogar besonders stark, weil ihr Abstand quadriert eingeht.
+***
+
+</details>
+
+## Varianten vergleichen
+
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style P fill:#ffa600,stroke:#b37400,color:#000
+```
+
++ **Kontrollbild:** was der Knoten erkannt hat, als eigenes Topic
++ **Testfälle:** normal, Licht 65 %, Streulicht + Schatten – Reflex, Haltelinie, Papier in jedem Bild
++ **Kennzahl:** mittlerer Abstand der gefundenen Mittellinie zur wahren; Treffer, wenn unter 1 cm
+
+<!-- data-type="none" -->
+| 20 erzeugte Bilder je Fall, Fahrbahn −8° … 8° gedreht | A: Otsu + Opening | B: Canny + Closing 7 × 7 |
+| :---------------------- | :-----------------: | :-----------------: |
+| normal                  | 20 / 20 (0,1 mm)    | 19 / 20 (0,9 mm)    |
+| Licht 65 %              | 20 / 20 (0,2 mm)    | 20 / 20 (0,6 mm)    |
+| Streulicht + weicher Schatten | 13 / 20 (0,4 mm) | 20 / 20 (1,1 mm)    |
+| harter Schatten         | 16 / 20 (0,1 mm)    | 19 / 20 (0,9 mm)    |
+| Rechenzeit je Bild (Median, Laptop) | 2 ms    | 6 ms                |
+
+Treffer, in Klammern Median des Abstands · danach jeweils dieselben Stufen 6 und 7
+
++ Streulicht: A findet in 7 von 20 Bildern gar keine Mittellinie – die übrigen 13 sind Treffer
++ harter Schatten: B findet an der Schattengrenze eine Kante; sie verschmilzt mit Haltelinie und Randlinie – die Mittellinie bleibt, die Randlinie ist weg
++ eine Kennzahl prüft nur, was sie misst – solche Verschmelzungen zeigt nur das Kontrollbild
++ echte Bilder: je Testbild 2–3 Punkte der Linie von Hand markieren → Referenz
++ Abstand ≈ 0,1 mm an erzeugten Bildern = Genauigkeit der Rechnung **unter Idealbedingungen** – am Roboter begrenzen Kalibrierung und $H$ die Genauigkeit (VL 04)
+
+![Zwei Kontrollbilder der Szene mit Streulicht: links Variante A, der helle Boden links ist eine große rote Fläche, die rechte Randlinie im Schatten nur teilweise erkannt; rechts Variante B, beide Randlinien und die Striche erkannt, die Haltelinie aber mit der rechten Randlinie zu einem roten Fleck verschmolzen; in beiden die gefundene Gerade weiß und die wahre Mittellinie gestrichelt](images/varianten_streulicht.png "Streulicht und Schatten: Kontrollbilder beider Varianten (erzeugte Darstellung).")
+
+<details>
+<summary>Zum Nachlesen: ein Kontrollbild zeichnen</summary>
+
+```python
+dbg = cv2.cvtColor(grau, cv2.COLOR_GRAY2BGR)
+for i, k in klasse.items():
+    dbg[labels == i] = FARBE[k]                              # Komponente nach Klasse einfärben (BGR)
+    x, y = stats[i, :2]                                      # linke obere Rahmenecke (Spalte, Zeile)
+    cv2.putText(dbg, k.replace('ö', 'oe'), (int(x), int(y) + 10), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1)
+    if k == 'Querlinie':
+        cx, cy = centroids[i]                                # Schwerpunkt (Spalte, Zeile)
+        cv2.circle(dbg, (int(cx), int(cy)), 4, (255, 255, 255), 1)
+cv2.line(dbg, (int(np.polyval([a, b], 0)), 0), (int(np.polyval([a, b], 199)), 199), (255, 255, 255), 1)
+```
+
++ Punkte immer als (Spalte, Zeile); `putText` kennt keine Umlaute
+
+![Kontrollbild der Draufsicht: Randlinien orange, Striche blau, Haltelinie violett mit weißem Kreis im Schwerpunkt, Papier und Reflex rot als Fleck, Stummel und Staub grau, eine weiße Ausgleichsgerade durch die Striche; jede Fläche beschriftet](images/kontrollbild.png "Kontrollbild der Variante A bei normalem Licht (erzeugte Darstellung, dreifach vergrößert).")
+
+</details>
+
+> [!TIP]
+> **Tipp – Kontrollbild:** Veröffentlichen Sie zu jeder Bildverarbeitung ein Kontrollbild als eigenes Topic. Eine falsche Einteilung sehen Sie dort sofort; in den Zahlen Ihres Ergebnis-Topics sehen Sie sie nie.
+
+    {{1}}
+************************************************************
+
+**Prüfraster je Stufe: die fünf Treiberfragen aus VL 04**
+
+1. Rechenzeit je Bild gegen ≈ 49 ms Budget – A ≈ 2 ms, B ≈ 6 ms
+2. `header` weiterreichen
+3. Pixel oder Meter, welcher Frame?
+4. gemessen oder geschätzt – ab Stufe 4 alles geschätzt
+5. Unsicherheit – z. B. Versatz 6,5–8 cm durch einen Ausreißer
+
+************************************************************
+
+    --{{0}}--
+Wie entscheiden Sie zwischen Verfahren? Nicht nach Geschmack, sondern mit drei Werkzeugen. Ein Kontrollbild zeigt, was der Knoten erkannt hat. Testfälle legen fest, woran sich eine Lösung messen lassen muss: normales Licht, wenig Licht, Streulicht mit Schatten, dazu Reflex, Haltelinie und Papier. Und eine Kennzahl macht den Vergleich ehrlich, hier der mittlere Abstand der gefundenen zur wahren Mittellinie. Zwei Varianten haben wir je zwanzig Mal laufen lassen. Bei normalem und schwachem Licht sind beide gut, der Schwellwert sogar etwas genauer und schneller. Bei Streulicht findet die Schwellwert-Variante in sieben von zwanzig Bildern gar keine Mittellinie, die übrigen dreizehn sind Treffer; die Kanten-Variante trifft immer. Bei einem harten Schatten findet sie aber an der Schattengrenze eine Kante, und ihr Closing verbindet Haltelinie, Schattenkante und Randlinie zu einem Fleck. Unsere Kennzahl misst nur die Mittellinie und sieht davon nichts; das zeigt allein das Kontrollbild. Bei echten Bildern kennen wir die wahre Linie nicht, dann markieren wir je Testbild zwei, drei Punkte von Hand. Keine Variante gewinnt überall, und genau das sollen Ihre Testfälle sichtbar machen. Eine Warnung zu den kleinen Zahlen: Ein Zehntel Millimeter an erzeugten Bildern sagt nur, dass die Rechnung selbst fast nichts verfälscht, wenn die Geometrie perfekt ist. Wie genau der Roboter die Linie findet, begrenzen Kalibrierung und Homographie.
+
+    --{{1}}--
+Noch ein Werkzeug zum Prüfen kennen Sie schon: die fünf Fragen an jeden Treiber. Stellen Sie sie an jede Stufe, die Sie selbst schreiben. Wie lange rechnet sie? Bei zwanzig Bildern pro Sekunde bleiben knapp fünfzig Millisekunden je Bild, für die ganze Kette. Reicht sie den Header weiter? Liefert sie Pixel oder Meter, in welchem Frame? Ist ihr Ergebnis gemessen oder geschätzt? Ab der Segmentierung ist alles eine Schätzung, auch wenn es als Zahl sehr genau aussieht. Und wie unsicher ist es? Ein einziger Ausreißer verschiebt die Gerade um mehrere Zentimeter.
 
 ## Zusammenfassung und Ausblick
 
-Was wir gelernt haben
-========================
+**Zurück zur Leitfrage:** Welche Pixel gehören zur Mittellinie?
 
-**1. Digitale Bilder**
+```mermaid @mermaid
+flowchart LR
+  subgraph PX["in Pixeln"]
+    direction LR
+    A["1 Aufnahme"] --> E["2 Entzerren"]
+    E --> V["3 Ansicht<br/>Draufsicht"]
+    V --> S["4 Segmentieren"]
+    S --> B["5 Bereinigen"]
+    B --> Z["6 Zerlegen und<br/>auswählen"]
+    Z --> M["7 Linienmodell"]
+  end
+  subgraph MM["in Metern"]
+    L["8 Lage in<br/>der Spur"]
+  end
+  M --> L
+  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> S
+  P -.-> Z
+  P -.-> M
+  style PX fill:#f4f4f4,stroke:#666,stroke-dasharray: 4 3
+  style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
+  style A fill:#ffa600,stroke:#b37400,color:#000
+  style S fill:#ffa600,stroke:#b37400,color:#000
+  style B fill:#ffa600,stroke:#b37400,color:#000
+  style Z fill:#ffa600,stroke:#b37400,color:#000
+  style M fill:#ffa600,stroke:#b37400,color:#000
+  style P fill:#ffa600,stroke:#b37400,color:#000
+  style E fill:#cde7ee,stroke:#00718A,color:#000
+  style V fill:#cde7ee,stroke:#00718A,color:#000
+  style L fill:#cde7ee,stroke:#00718A,color:#000
+```
 
-+ Pixel-Repräsentation (RGB, Graustufen)
-+ Farbräume (RGB, HSV) und ihre Anwendungen
-+ Speicherbedarf und Auflösungen
+<!-- data-type="none" -->
+| Stufe | Verfahren heute im Detail | Alternativen |
+| :---- | :------------------------ | :----------- |
+| 1 Aufnahme | fünf Fragen an den Treiber, `CompressedImage` dekodieren, Bild als Matrix | Rohbild `Image`, kleinere Auflösung |
+| 4 Segmentieren | Schwellwert mit Otsu; Kanten mit Sobel und Canny | fest, adaptiv, HSV, lernbasiert |
+| 5 Bereinigen | Opening, Closing, Kerngröße | Median/Gauß vorab, Flächenfilter |
+| 6 Zerlegen und auswählen | Komponenten, Formmerkmale über die Hauptachse, eine Regel | Konturen, Sliding Window, Hough |
+| 7 Linienmodell | Ausgleichsgerade, Wirkung von Ausreißern | RANSAC, Hough-Gerade, Parabel, Tracking |
+| Prüfen | Kontrollbild, Testfälle, Kennzahl | – |
 
-**2. Grundlegende Operationen**
+**Das Wichtigste**
 
-+ Punktoperationen (Helligkeit, Kontrast)
-+ Histogramme und Equalization
-+ Thresholding (fest und adaptiv)
-+ Morphologische Operationen (Erosion, Dilatation)
++ NumPy adressiert `bild[zeile, spalte]`, `shape` ist (Höhe, Breite); OpenCV-Punkte sind `(x, y) = (spalte, zeile)`
++ Mittel- und Randlinie unterscheidet man nicht an der Helligkeit, sondern an der Form: Fläche, Länge, Breite und Winkel
++ `cv2.threshold` liefert zwei Werte; Schwellwert fragt nach Helligkeit, Kanten nach Unterschieden
++ Kerngröße: größer als die Störung, kleiner als Linienbreite bzw. Strichlücke
++ jedes Verfahren hat Stärken und Schwächen – entscheiden Sie mit Testfällen und Kennzahl
++ Encoder, IMU, Kamera und LiDAR folgen demselben Grundschema; Encoder und IMU integrieren über die Zeit und driften, Kamera und LiDAR fassen über den Raum zusammen
++ die fünf Treiberfragen sind das Prüfraster jeder eigenen Stufe: Rechenzeit, Stempel, Pixel oder Meter, gemessen oder geschätzt, Unsicherheit
 
-**3. Filterung**
+    --{{0}}--
+Zurück zur Leitfrage. Die Helligkeit trennt Markierung und Boden, die Mittellinie erkennen wir an ihrer Form. Auf dem Weg dorthin haben wir für jede Pipeline-Stufe ein Verfahren genau durchgerechnet und weitere kennengelernt, dabei drei Operationsarten: Punktoperationen wie den Schwellwert, Nachbarschaftsoperationen wie Sobel und Opening und die globale Zerlegung in Komponenten. Aus diesen Bausteinen stellen Sie in den Praktika Ihre eigene Kette zusammen, und welche besser ist, entscheiden Testfälle. An jede Stufe, die Sie selbst schreiben, stellen Sie dabei dieselben fünf Fragen wie heute früh an den Kameratreiber.
 
-+ Faltung und Kernel-basierte Filter
-+ Gaußfilter für Rauschunterdrückung
-+ Median-Filter für Salt-and-Pepper-Rauschen
-+ Bilateraler Filter für kantenerhaltende Glättung
+    {{1}}
+************************************************************
 
-**4. Kantenerkennung**
+**Abschluss-Check:** Welches Werkzeug hilft?
 
-+ Gradienten und Sobel-Operator
-+ Canny-Algorithmus als Goldstandard
+1. Staubkörner erscheinen als eigene Komponenten
+2. Die Haltelinie wird als Randlinie gemeldet
+3. Bei Streulicht findet die Kette keine Mittellinie
+4. Der Reflex geht als Strich durch
 
-**5. ROS 2 Integration**
+************************************************************
 
-+ `sensor_msgs/Image` und `CompressedImage`
-+ `cv_bridge` für OpenCV-Integration
-+ Praktische Beispiele (Farbbasierte Objekterkennung)
+    {{2}}
+************************************************************
 
-### Nächste Schritte: VL 7 – Kamerakalibrierung & Stereo
+1 Opening oder Mindestfläche · 2 Winkel prüfen · 3 lokal segmentieren (adaptiv oder Kanten) · 4 Breite prüfen
 
-**Was kommt als Nächstes?**
+**Ausblick**
 
-+ **Kamerakalibrierung**: Bestimmung intrinsischer und extrinsischer Parameter
-+ **Verzerrungskorrektur**: Praktische Anwendung
-+ **Stereo-Vision**: Zwei Kameras für 3D-Tiefenschätzung
-+ **Disparitätskarten**: Von 2D zu 3D
-+ **Triangulation**: Berechnung von 3D-Koordinaten
++ **VL 06 morgen:** Stufen 2, 3 und 8 – Entzerren, Draufsicht, Lage in der Spur
++ **Ü 4:** Bildknoten an Ihrer eigenen Aufnahme, Varianten selbst ausprobieren
++ **P 2, P 3:** Bausteine, aus denen Sie Ihre eigene Bildkorrektur und Spurerkennung zusammenstellen
++ **VL 08:** Objekterkennung, lernbasierte Verfahren
++ **VL 09:** RANSAC im Detail
 
-**Vorbereitung:**
+************************************************************
 
-+ Installieren Sie OpenCV und ROS 2 Image-Pakete
-+ Testen Sie `cv_bridge` mit einer Webcam
-+ Experimentieren Sie mit den Beispielen aus dieser Vorlesung
-+ Entwickeln Sie einen Knoten, der eine Kantenerkennung durchführt
+    --{{1}}--
+Vier Fälle zum Abschluss. Überlegen Sie für jeden, welches Werkzeug von heute hilft.
+
+    --{{2}}--
+Staub verschwindet mit einem Opening oder über die Mindestfläche. Die Haltelinie als Randlinie: Da fehlt die Winkelprüfung. Bei Streulicht hilft nur, was lokal entscheidet, adaptiv oder über Kanten. Und den Reflex entlarvt die Breite. Morgen geht es um die Stufen zwei, drei und acht: Woher kommt ein Bild, in dem eine Länge überall gleich lang ist, und wie weit steht der Roboter neben der Spurmitte?
+
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
+
+Ordnen Sie jedem Problem ein Werkzeug zu, das es behebt.
+
+<!-- data-randomize -->
+- [[Opening] [Winkel prüfen] [lokal segmentieren] [Breite prüfen]]
+- [   (X)          ( )               ( )                ( )       ]  Staubkörner als eigene Komponenten
+- [   ( )          (X)               ( )                ( )       ]  Haltelinie wird als Randlinie gemeldet
+- [   ( )          ( )               (X)                ( )       ]  bei Streulicht keine Mittellinie
+- [   ( )          ( )               ( )                (X)       ]  Reflex geht als Strich durch
+***
+Staub ist kleiner als der Kern, die Haltelinie liegt quer, Streulicht verlangt eine Entscheidung je Umgebung (adaptiv oder Kanten), ein Reflex ist breiter als jede Linie.
+***
+
+</details>
+
+## Aufgabe der Woche
+
+**Brücke über Weihnachten – zwei Varianten an Ihrer eigenen Aufnahme vergleichen (Ergebnis für Ü 4):**
+
+1. Holen Sie Bilder aus Ihrer P-1-Aufnahme (`/camera/image_compressed`), darunter mindestens einen **selbst gewählten Testfall, den die Vorlesung nicht zeigt**.
+2. Entwerfen Sie zwei Varianten für die Stufen 4 bis 6; mindestens eine verwendet ein Verfahren aus einer Tabelle „Weitere Verfahren“.
+3. Wählen Sie alle Parameter (Schwellen, Kerngrößen, Merkmale) selbst und begründen Sie sie aus Ihren Bildern.
+4. Erzeugen Sie je Variante und Bild ein Kontrollbild, legen Sie eine Kennzahl fest und tragen Sie die Ergebnisse in eine Tabelle ein.
+5. Selbstkontrolle auf der nächsten Folie bearbeiten.
+
++ Ihr Bild ist **keine** Draufsicht: Linien werden nach oben schmaler – woran das liegt, zeigt VL 06
++ Linienbreite messen: eine Bildzeile plotten (`plt.plot(grau[400, :])`) oder die Pixel über der Schwelle in `maske[400, :]` zählen – einmal unten, einmal oben im Bild; der Opening-Kern muss zur **schmalsten** Stelle passen
+
+<details>
+<summary>Hilfe: ein Bild aus der Aufnahme holen</summary>
+
+```python
+import sys
+import numpy as np
+import cv2
+import rosbag2_py
+from rclpy.serialization import deserialize_message
+from sensor_msgs.msg import CompressedImage
+
+ordner, nummer = sys.argv[1], int(sys.argv[2])          # Bag-Ordner, das wievielte Bild
+reader = rosbag2_py.SequentialReader()
+reader.open(rosbag2_py.StorageOptions(uri=ordner), rosbag2_py.ConverterOptions('', ''))
+reader.set_filter(rosbag2_py.StorageFilter(topics=['/camera/image_compressed']))
+n = 0
+while reader.has_next():
+    topic, daten, zeit = reader.read_next()
+    n += 1
+    if n == nummer:
+        msg = deserialize_message(daten, CompressedImage)
+        bild = cv2.imdecode(np.frombuffer(msg.data, np.uint8), cv2.IMREAD_COLOR)
+        cv2.imwrite('bild.png', bild)
+        break
+```
+
+Aufruf nach `source /opt/ros/jazzy/setup.bash`: `python3 bild_aus_bag.py <bag-ordner> 100`
+
+</details>
+
+    --{{0}}--
+Zwischen heute und Übung 4 liegen vier Wochen und Weihnachten. Entwerfen Sie deshalb an Ihrer eigenen Aufnahme zwei eigene Varianten, mindestens eine mit einem Verfahren, das wir heute nur benannt haben, und prüfen Sie sie an einem Testfall, den Sie sich selbst ausdenken. Ihr Bild ist noch keine Draufsicht; messen Sie die Linienbreite deshalb unten und oben im Bild. Bringen Sie Ihre Tabelle in Übung 4 mit.
+
+**Zum Weiterlesen**
+
++ [OpenCV: Image Thresholding](https://docs.opencv.org/4.x/d7/d4d/tutorial_py_thresholding.html)
++ [OpenCV: Canny Edge Detection](https://docs.opencv.org/4.x/da/d22/tutorial_py_canny.html)
++ [OpenCV: Morphological Transformations](https://docs.opencv.org/4.x/d9/d61/tutorial_py_morphological_ops.html)
++ [OpenCV: Structural Analysis – `connectedComponentsWithStats`](https://docs.opencv.org/4.x/d3/dc0/group__imgproc__shape.html)
++ [OpenCV: Changing Colorspaces](https://docs.opencv.org/4.x/df/d9d/tutorial_py_colorspaces.html)
++ [NumPy: `polyfit`](https://numpy.org/doc/stable/reference/generated/numpy.polyfit.html)
++ [vision_opencv: `cv_bridge`](https://github.com/ros-perception/vision_opencv)
+
+### Selbstkontrolle: Von der Maske zur Linie
+
+Ihr Knoten zeichnet den Schwerpunkt jeder Komponente mit `cv2.circle(dbg, (int(cz), int(cs)), 4, farbe)`, wobei `cz` die Zeile und `cs` die Spalte ist. Was sehen Sie im Kontrollbild?
+
+[( )] eine Fehlermeldung, weil die Reihenfolge nicht stimmt
+[(X)] Kreise an falschen Stellen, gespiegelt an der Geraden zeile = spalte – ohne Fehlermeldung
+[( )] die Kreise an der richtigen Stelle, OpenCV ordnet die Werte selbst
+***
+OpenCV erwartet `(x, y) = (Spalte, Zeile)`. Vertauschte Werte sind gültige Zahlen und landen an der gespiegelten Stelle; liegen sie außerhalb, wird nichts gezeichnet.
+***
+
+Abends meldet Ihr Knoten fünf Striche statt zwei, und die Gerade der Mittellinie liegt deutlich daneben. Am Vormittag war alles richtig. Was ist die wahrscheinlichste Kette?
+
+[(X)] feste Schwelle → Randlinie zerfällt in kurze Stücke → Stücke gelten als Striche → Gerade kippt
+[( )] Opening zu klein → Staub gilt als Strich → Gerade kippt
+[( )] JPEG-Kompression → Striche werden länger → Randlinie gilt als Strich
+***
+Weniger Licht senkt die Linie unter die feste Schwelle. Bruchstücke sind so kurz und schmal wie Striche und ziehen die Ausgleichsgerade zur Seite.
+***
+
+Ihre Kette mit Canny und Closing meldet die rechte Randlinie als „Fleck“, aber nur in Bildern mit Haltelinie. Was ist die wahrscheinlichste Ursache?
+
+[( )] Canny findet die Randlinie nicht.
+[(X)] Das Closing verbindet Haltelinie und Randlinie zu einer breiten Komponente.
+[( )] Die Haltelinie verdeckt die Randlinie im Bild.
+***
+Die Haltelinie endet wenige Pixel vor der Randlinie. Ein Closing, dessen Kern größer ist als dieser Abstand, verschmilzt beide; die Komponente ist dann zu breit für eine Linie.
+***
+
+Im Vergleich der Varianten trifft B die Mittellinie fast immer, verschmilzt aber Haltelinie und Randlinie. Welche zusätzliche Kennzahl hätte das aufgedeckt?
+
+[( )] die Rechenzeit je Bild
+[(X)] ob die rechte Randlinie als eigene, schmale Komponente gefunden wird (z. B. Abstand ihrer Geraden zur wahren Randlinie)
+[( )] der Median des Abstands zur wahren Mittellinie
+***
+Eine Kennzahl prüft nur, was sie misst. Wer nur die Mittellinie bewertet, sieht nicht, was mit Randlinie und Haltelinie geschieht.
+***
+
+Eine helle Komponente hat Fläche 820, Länge 38, Breite 22 und Winkel 10°. Ohne Breitenprüfung wäre sie ein Strich. Was ist sie vermutlich, und welches Merkmal entlarvt sie?
+
+[( )] ein Strich, die Breite ist bei Strichen beliebig
+[(X)] ein Fleck wie ein Reflex – die Breite ist dreimal so groß wie die einer Linie
+[( )] eine Querlinie – die Fläche ist zu groß für einen Strich
+***
+Ein Strich ist etwa 7 px breit. 22 px Breite bei 38 px Länge ist kompakt: ein Reflex oder Papier.
+***
+
+    --{{0}}--
+Fünf Fragen zur Selbstkontrolle: zur Reihenfolge der Koordinaten beim Zeichnen, zu einer Fehlerkette vom Licht bis zur Geraden, zu einer Schwäche der Kanten-Variante, zur Wahl einer Kennzahl und zur Breite als Merkmal.
+
+## Zum Selbststudium: Glättungsfilter
+
+Nicht Teil des Vortrags. Kanten (Sobel, Canny) stehen im Vortrag; VL 08 knüpft an beides an.
+
++ **Rauschen:** gaußsches Rauschen (jedes Pixel ein wenig daneben) und Salz-und-Pfeffer-Rauschen (einzelne Pixel ganz weiß oder schwarz)
++ **Faltung** wie beim Sobel-Kern, Beispiel Mittelwertfilter 3 × 3:
+
+$$
+\frac{1}{9}\left(\begin{matrix} 10 & 20 & 30 \\ 15 & 25 & 35 \\ 20 & 30 & 40 \end{matrix}\right) \rightarrow \frac{225}{9} = 25
+$$
+
++ am Rand fehlen Nachbarn: Bild verkleinern, mit Nullen auffüllen oder spiegeln
+
+$$
+K_\text{Gauß} = \frac{1}{16}\left(\begin{matrix} 1 & 2 & 1 \\ 2 & 4 & 2 \\ 1 & 2 & 1 \end{matrix}\right)
+$$
+
+```python
+box    = cv2.blur(grau, (5, 5))                     # Mittelwert
+gauss  = cv2.GaussianBlur(grau, (5, 5), sigmaX=1.0) # Mitte zählt mehr
+median = cv2.medianBlur(grau, 5)                    # Median statt Mittelwert
+bilat  = cv2.bilateralFilter(bild, d=9, sigmaColor=75, sigmaSpace=75)   # glättet, schont Kanten
+```
+
+<!-- data-type="none" -->
+| Filter | gegen gaußsches Rauschen | gegen Salz und Pfeffer | Kanten |
+| :----- | :----------------------- | :--------------------- | :----- |
+| Box, Gauß | gut                   | mäßig                  | verwischt |
+| Median | gut                      | sehr gut               | bleiben scharf |
+| bilateral | gut                   | mäßig                  | bleiben scharf |
+
++ Median: Werte 10 15 20 20 **30** 30 40 50 255 → 30, der Ausreißer 255 fällt heraus
++ bilateral: Nachbar zählt nur, wenn er nah **und** ähnlich hell ist
+
+    --{{0}}--
+Jedes Kamerabild ist verrauscht. Glättungsfilter sind Faltungen wie der Sobel-Kern, nur mit positiven Gewichten. Der Gaußfilter gewichtet die Mitte stärker und verwischt weniger als der einfache Mittelwert, aber er verwischt. Der Medianfilter sortiert die Nachbarschaft und nimmt den mittleren Wert; ein einzelner Ausreißer fällt heraus. Der bilaterale Filter mittelt nur über Nachbarn, die nah und zugleich ähnlich hell sind, und erhält so die Kanten.
+
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
+
+Ein Bild enthält vereinzelte ganz weiße Pixel (Salz-und-Pfeffer-Rauschen). Welcher Filter entfernt sie, ohne die Linienkanten zu verwischen?
+
+[( )] Gaußfilter 5 × 5
+[(X)] Medianfilter 5 × 5
+[( )] Mittelwertfilter 5 × 5
+***
+Der Median sortiert die Nachbarschaft; ein einzelner Ausreißer landet am Rand der Liste. Gauß und Mittelwert verteilen ihn auf die Umgebung.
+***
+
+</details>
+
+<!-- kurslandkarte:ausblick-start -->
+
+--------------------------------------------------------------------------------
+
+**🗺️ Nächster Halt:** VL 06 · Kamera + Draufsicht (Do 10.12. · 16:15–17:45) – Sie schließen von einem Pixel auf eine Richtung in der Welt – dafür muss die Kamera kalibriert sein. [Auf der Kurslandkarte ansehen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=06)
+
+<!-- kurslandkarte:ausblick-ende -->

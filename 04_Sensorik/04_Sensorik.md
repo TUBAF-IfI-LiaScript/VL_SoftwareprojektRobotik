@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.6.2
+version:  0.7.6
 language: de
 narrator: Deutsch Female
 
@@ -35,7 +35,7 @@ import:  https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_Softwareprojek
 + eine Abtastrate bewerten, Aliasing vorhersagen und den Zeitstempel einer Nachricht von ihrer Empfangszeit unterscheiden,
 + die Messgrößen einer IMU nennen und die Drift aus einem Bias berechnen,
 + einem Sensortreiber fünf Fragen stellen (Rate, Zeitstempel, Einheit/Frame, gemessen oder geschätzt, Unsicherheit) und sie aus Code und Messung beantworten,
-+ aus Encoder-Ticks die Bewegung des Differentialantriebs berechnen, Fehlerquellen benennen und den Frame `odom` deuten.
++ die Bewegungsgleichungen des Differentialantriebs über den Momentanpol herleiten, aus Encoder-Ticks ein Pose-Update berechnen, Fehlerquellen benennen und den Frame `odom` deuten.
 
 <!-- kurslandkarte:knopf-start -->
 
@@ -61,7 +61,7 @@ Kurz zur Orientierung. Wir sind in Block 2, Termin 8 von 32. Sie wissen, was die
 | :-- | :-- | :-- | :-- |
 | **KW 49 · 30.11.–4.12.**<!-- style="background-color: rgba(255, 166, 0, 0.35); padding: 2px 6px; border-radius: 4px;" --> | **[VL 04 Sensorik + Odometrie](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/04_Sensorik/04_Sensorik.md)**<!-- style="background-color: rgba(255, 166, 0, 0.35); padding: 2px 6px; border-radius: 4px;" --> · Mi 2.12. |  |  |
 | KW 50 · 7.–11.12. | [VL 05 Bildverarbeitung](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/05_Bildverarbeitung.md) · Mi 9.12.<br>[VL 06 Kamera + Draufsicht](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/06_Kamera/06_Kamera.md) · Do 10.12. |  |  |
-| KW 51 · 14.–18.12. | VL 07 LiDAR · Mi 16.12. |  |  |
+| KW 51 · 14.–18.12. | [VL 07 LiDAR](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/07_LiDAR/07_LiDAR.md) · Mi 16.12. |  |  |
 | KW 1 · 4.–8.1. |  | Ü 3 Sensordaten prüfen & visualisieren · Mi 6.1.<br>Ü 4 Kameradaten · Do 7.1. |  |
 | KW 2 · 11.–15.1. |  |  | P 2 Bildkorrektur · Mi 13.1. |
 | KW 3 · 18.–22.1. |  |  | P 3 Spurerkennung · Mi 20.1. |
@@ -117,7 +117,7 @@ Im ersten Praktikum haben Sie zum ersten Mal echte Sensordaten aufgezeichnet. We
 | Sensor            | Topic                | Nachrichtentyp                | misst                          | Rate (Labor) |
 | :---------------- | :------------------- | :---------------------------- | :----------------------------- | :----------- |
 | RPLIDAR C1        | `/scan`              | `sensor_msgs/msg/LaserScan`   | Abstände ringsum               | 10 Hz        |
-| Pi-Kamera         | `/camera/image_compressed` | `sensor_msgs/msg/CompressedImage` | Farbbild 640 × 480, als JPEG | ≈ 20 Hz |
+| Pi-Kamera         | `/camera/image_compressed` | `sensor_msgs/msg/CompressedImage` | Farbbild 640 × 480, als JPEG | ≈ 20 Hz (gemessen 20,5 Hz) |
 | IMU auf dem OpenCR (MPU9250) | `/imu`, `/magnetic_field` | `sensor_msgs/msg/Imu`, `MagneticField` | Beschleunigung, Drehrate, Magnetfeld | 20 Hz |
 | Radencoder        | `/joint_states` → `/odom` | `sensor_msgs/msg/JointState` → `nav_msgs/msg/Odometry` | Radumdrehungen → Bewegung | 20 Hz |
 
@@ -138,7 +138,7 @@ Welcher Nachrichtentyp gehört zu `/scan`?
 [(X)] `sensor_msgs/msg/LaserScan`
 [( )] `nav_msgs/msg/Odometry`
 ***
-Der RPLIDAR C1 liefert eine Liste von Abständen über dem Winkel: `LaserScan`. Punktwolken kommen in VL 07 vor, `Odometry` ist das Ergebnis der Odometrie, berechnet aus Encodern und IMU.
+Der RPLIDAR C1 liefert eine Liste von Abständen über dem Winkel: `LaserScan`. `PointCloud2` beschreibt Punkte im Raum, etwa von 3D-Sensoren; Ihr C1 liefert so etwas nicht. `Odometry` ist das Ergebnis der Odometrie, berechnet aus Encodern und IMU.
 ***
 
 </details>
@@ -268,7 +268,7 @@ Die Klasse eines Sensors sagt schon viel über seine Fehler. Propriozeptive Sens
 | Kenngröße              | Frage                                      | RPLIDAR C1 (Datenblatt)              | in `/scan` am Laborroboter          |
 | :--------------------- | :----------------------------------------- | :----------------------------------- | :---------------------------------- |
 | Messbereich            | Was kann er überhaupt messen?              | 0,05–12 m (weiß), 0,05–6 m (schwarz) | `range_min` 0,15 m, `range_max` 16 m |
-| Auflösung              | Welche kleinste Änderung zeigt er an?      | 15 mm, Winkel 0,72°                  | 720 Strahlen à 0,5° (≈ 500 Messungen verteilt) |
+| Auflösung              | Welche kleinste Änderung zeigt er an?      | 15 mm, Winkel 0,72°                  | 720 Einträge (Fächer) à 0,5° (≈ 500 Messungen verteilt) |
 | Genauigkeit            | Wie weit liegt er systematisch daneben?    | ± 30 mm                              | –                                   |
 | Präzision              | Wie stark streuen wiederholte Messungen?   | Messreihe nötig                      | –                                   |
 | Abtastrate             | Wie oft misst er?                          | 10 Umdrehungen/s, 5000 Messungen/s   | 10 Scans/s                          |
@@ -280,7 +280,7 @@ Die Klasse eines Sensors sagt schon viel über seine Fehler. Propriozeptive Sens
 > **Stolperfalle – Nachricht ist nicht Datenblatt:** `range_min`, `range_max` und `angle_increment` beschreiben, wie der Treiber die Nachricht füllt – nicht, was der Sensor kann. Was er leistet, steht im Datenblatt.
 
     --{{0}}--
-Ein Datenblatt beschreibt einen Sensor mit einer Handvoll Kenngrößen. Am RPLIDAR C1 Ihres TurtleBots sehen Sie gleich eine Überraschung: Der Messbereich hängt von der Farbe des Ziels ab. Eine weiße Wand erkennt er bis zwölf Meter, ein schwarzes Ziel nur bis sechs Meter. Dunkle Hindernisse sieht er also nur halb so weit. Die rechte Spalte zeigt, was der Treiber Ihres Roboters in die Nachricht schreibt; die Werte stammen aus einer Aufnahme am Laborroboter. Er verteilt die rund 500 Messungen einer Umdrehung auf 720 Strahlen im Abstand von einem halben Grad und trägt als Grenzen 0,15 und 16 Meter ein. Bei Reichweite und Strahlzahl verspricht die Nachricht mehr, als der Sensor kann; beim kleinsten Abstand ist sie vorsichtiger als das Datenblatt. Was er wirklich leistet, steht im Datenblatt. Die folgenden Abschnitte gehen die Kenngrößen der Reihe nach durch.
+Ein Datenblatt beschreibt einen Sensor mit einer Handvoll Kenngrößen. Am RPLIDAR C1 Ihres TurtleBots sehen Sie gleich eine Überraschung: Der Messbereich hängt von der Farbe des Ziels ab. Eine weiße Wand erkennt er bis zwölf Meter, ein schwarzes Ziel nur bis sechs Meter. Dunkle Hindernisse sieht er also nur halb so weit. Die rechte Spalte zeigt, was der Treiber Ihres Roboters in die Nachricht schreibt; die Werte stammen aus einer Aufnahme am Laborroboter. Er verteilt die rund 500 Messungen einer Umdrehung auf einen Fächer aus 720 Einträgen im Abstand von einem halben Grad und trägt als Grenzen 0,15 und 16 Meter ein. Bei Reichweite und Zahl der Einträge verspricht die Nachricht mehr, als der Sensor kann; beim kleinsten Abstand ist sie vorsichtiger als das Datenblatt. Was er wirklich leistet, steht im Datenblatt. Die folgenden Abschnitte gehen die Kenngrößen der Reihe nach durch.
 
 ### Messbereich und Auflösung
 
@@ -372,22 +372,22 @@ $$
 + bei normalverteiltem Rauschen: ≈ 68 % der Werte innerhalb $\bar{x} \pm \sigma$, ≈ 95 % innerhalb $\pm 2\sigma$
 + Mittelwert aus $N$ Messungen streut nur noch mit $\sigma/\sqrt{N}$ – eine systematische Abweichung bleibt
 
+**Echt: ein Eintrag des Laborroboter-Scans über 302 Scans** (Roboter steht, Wand in 2,80 m)
+
     {{1}}
 ************************************************************
 
-**Echt: ein Strahl des Laborroboters über 302 Scans** (Roboter steht, Wand in 2,80 m)
+![Links: Histogramm aller Werte eines Eintrags im LiDAR-Scan, fast alle bei 2,80 m, wenige zwischen 1,0 und 1,5 m. Rechts: Ausschnitt um den Mittelwert, ein schmaler Kern von etwa ±4 mm mit einzelnen Werten bis +70 mm; eine Normalverteilung mit σ = 5,6 mm ist zu breit, eine mit robustem σ = 1,9 mm passt zum Kern.](images/scan_histogramm.svg "RPLIDAR C1, Eintrag 508 (74,6°), Laboraufnahme vom 25.9.2026; robustes σ aus dem Median der absoluten Abweichungen vom Median (MAD).")
 
-![Links: Histogramm aller Werte eines LiDAR-Strahls, fast alle bei 2,80 m, wenige zwischen 1,0 und 1,5 m. Rechts: Ausschnitt um den Mittelwert, ein schmaler Kern von etwa ±4 mm mit einzelnen Werten bis +70 mm; eine Normalverteilung mit σ = 5,6 mm ist zu breit, eine mit robustem σ = 1,9 mm passt zum Kern.](images/scan_histogramm.svg "RPLIDAR C1, Strahl 508 (74,6°), Laboraufnahme vom 25.9.2026; robustes σ aus der mittleren absoluten Abweichung (MAD).")
-
-+ Kern: σ ≈ 2 mm – einzelne weite Werte treiben σ auf 5,6 mm → Rauschen ist nicht immer normalverteilt
++ Kern: σ ≈ 2 mm – die ersten drei Scans (+70, +44, +27 mm) treiben σ auf 5,6 mm → erst einschwingen lassen, dann messen
 + **robustes σ (MAD):** $1{,}4826 \cdot$ Median der Abstände zum Median – entfernt keine Werte, Ausreißer ändern es kaum
 
 <!-- data-type="none" -->
-| Strahl 508                     | Werte | σ          | robustes σ |
+| Eintrag 508                    | Werte | σ          | robustes σ |
 | :----------------------------- | ----: | ---------: | ---------: |
 | alle gültigen                  | 297   | 461 mm     | 2,2 mm     |
-| ohne Werte > 10 cm daneben     | 270   | 5,6 mm     | 1,9 mm     |
-| ohne Werte > 1 cm daneben      | 267   | 1,9 mm     | –          |
+| ohne Werte > 10 cm vom Median  | 270   | 5,6 mm     | 1,9 mm     |
+| ohne Werte > 1 cm vom Median (= ohne die ersten 3 Scans) | 267   | 1,9 mm     | –          |
 
 + erst Ausreißer entfernen, dann σ: Die gewählte Schwelle bestimmt das Ergebnis – immer angeben
 + 27 Werte bei 1,0–1,5 m: zwei zusammenhängende Blöcke von je ≈ 1,5 s → etwas ging durch den Strahl, kein Rauschen
@@ -406,12 +406,12 @@ $$
 Die zufälligen Schwankungen einer Messreihe nennt man Rauschen. Man beschreibt sie mit zwei Zahlen. Der Mittelwert sagt, wo die Messungen im Schnitt liegen. Die Standardabweichung Sigma sagt, wie weit eine einzelne Messung typischerweise davon abweicht. Für Sigma summiert man die quadrierten Abweichungen vom Mittelwert, teilt durch die Anzahl minus eins und zieht die Wurzel. Mittelt man viele Messungen, wird der Mittelwert ruhiger: Seine Streuung ist Sigma geteilt durch die Wurzel aus der Anzahl. Eine systematische Abweichung verschwindet dadurch aber nicht. Sigma brauchen Sie wieder in Übung 3 und in der Sensorfusion: Dort heißt sein Quadrat Varianz und steht in den Kovarianzfeldern der ROS-Nachrichten.
 
     --{{1}}--
-So sieht Rauschen bei Ihrem LiDAR aus. Der Roboter stand still, und wir haben einen einzelnen Strahl über alle Scans einer Aufnahme betrachtet. Fast alle Werte liegen in einem schmalen Kern von wenigen Millimetern um 2,80 Meter. Einige wenige liegen mehrere Zentimeter daneben, und schon die treiben Sigma auf das Dreifache. Eine Normalverteilung mit diesem Sigma passt deshalb schlecht; ein robustes Maß, das solche Werte weniger gewichtet, beschreibt den Kern besser. Das robuste Sigma rechnet mit dem Median statt mit dem Mittelwert: Man bestimmt den Median der Messwerte, dann den Median der Abstände aller Werte zu ihm, und multipliziert mit 1,4826, damit bei normalverteiltem Rauschen dasselbe herauskommt wie beim gewöhnlichen Sigma. Es entfernt keinen einzigen Wert, und trotzdem ändern Ausreißer es kaum. Die Tabelle zeigt den Unterschied zum naheliegenden anderen Weg, erst Ausreißer zu entfernen und dann Sigma zu berechnen: Dort entscheidet die selbst gewählte Schwelle über das Ergebnis, zwischen 5,6 und 1,9 Millimetern. Wer so vorgeht, muss die Schwelle angeben und begründen. Links sehen Sie noch etwas anderes: Werte bei gut einem Meter, die in zwei geschlossenen Blöcken auftreten. Das ist kein Rauschen, da ist etwas durch den Strahl gegangen. Wer seine Messszene nicht kennt, hält solche Ereignisse leicht für Sensorfehler.
+So sieht Rauschen bei Ihrem LiDAR aus. Der Roboter stand still, und wir haben einen einzelnen Eintrag des Scans über alle Scans einer Aufnahme betrachtet. Fast alle Werte liegen in einem schmalen Kern von wenigen Millimetern um 2,80 Meter. Drei Werte liegen mehrere Zentimeter daneben, und es sind die ersten drei Scans der Aufnahme: Der Sensor schwingt noch ein. Schon diese drei treiben Sigma auf das Dreifache. Ohne sie passt eine Normalverteilung mit knapp zwei Millimetern gut. Die Lehre: Ein einziger Block systematischer Abweichungen genügt, und das gewöhnliche Sigma beschreibt den Kern nicht mehr; ein robustes Maß, das solche Werte weniger gewichtet, beschreibt ihn weiterhin. Das robuste Sigma rechnet mit dem Median statt mit dem Mittelwert: Man bestimmt den Median der Messwerte, dann den Median der Abstände aller Werte zu ihm, und multipliziert mit 1,4826, damit bei normalverteiltem Rauschen dasselbe herauskommt wie beim gewöhnlichen Sigma. Es entfernt keinen einzigen Wert, und trotzdem ändern Ausreißer es kaum. Die Tabelle zeigt den Unterschied zum naheliegenden anderen Weg, erst Ausreißer zu entfernen und dann Sigma zu berechnen: Dort entscheidet die selbst gewählte Schwelle über das Ergebnis, zwischen 5,6 und 1,9 Millimetern. Wer so vorgeht, muss die Schwelle angeben und begründen. Links sehen Sie noch etwas anderes: Werte bei gut einem Meter, die in zwei geschlossenen Blöcken auftreten. Das ist kein Rauschen, da ist etwas durch den Strahl gegangen. Wer seine Messszene nicht kennt, hält solche Ereignisse leicht für Sensorfehler.
 
 <details>
 <summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
 
-Der Strahl 508 streut im Kern mit $\sigma \approx 1{,}9$ mm. Sie mitteln jeweils 100 Scans. Wie stark streut dieser Mittelwert?
+Der Eintrag 508 streut im Kern mit $\sigma \approx 1{,}9$ mm. Sie mitteln jeweils 100 Scans. Wie stark streut dieser Mittelwert?
 
 [( )] 1,9 mm – Mitteln ändert nichts
 [(X)] 0,19 mm
@@ -504,10 +504,10 @@ header:
 + Differenz = **Latenz** – nur wenn beide Uhren gleich gehen
 + selbst messen: `ros2 topic delay /scan` (Empfang minus `header.stamp`)
 
+**Aufnahme am Laborroboter**
+
     {{1}}
 ************************************************************
-
-**Aufnahme am Laborroboter**
 
 + erste 23 s: Stempel 69,4 s neben der Empfangszeit – Uhr des Pi noch nicht abgeglichen
 + danach, mit abgeglichener Uhr:
@@ -626,7 +626,7 @@ Um aus einer IMU eine Orientierung oder einen Weg zu bekommen, muss man integrie
 > **Merke:** Bevor Sie Daten eines Sensors verwenden, stellen Sie seinem Treiber diese fünf Fragen. Die Antworten stehen selten im Datenblatt, aber im Code und in einer kurzen Messung.
 
     --{{0}}--
-Bevor Sie einen Messwert sehen, hat ein Treiber schon Entscheidungen über ihn getroffen: wie oft gemessen wird, welche Zeit im Stempel steht, was umgerechnet und was geschätzt wird. Am TurtleBot sind diese Entscheidungen versteckt, die Firmware des OpenCR-Boards sehen Sie im Betrieb nicht. Deshalb schauen wir zweimal hin. Zuerst an einem Arduino Nano, auf dem ein MEMS-Chip derselben Bauart sitzt, aber ein anderer als auf dem OpenCR, und dessen Firmware und Treiber wir selbst geschrieben haben. Dort ist jeder Schritt sichtbar, und wir können zeigen, was schiefgehen kann. Danach stellen wir dieselben fünf Fragen dem echten Treiber Ihres TurtleBots. Die Antworten stehen in keinem Datenblatt, nur im Code. Diese fünf Fragen sind das, was Sie aus diesem Abschnitt mitnehmen sollen: Sie gelten genauso für den Kameratreiber in VL 06 und den LiDAR-Treiber in VL 07.
+Bevor Sie einen Messwert sehen, hat ein Treiber schon Entscheidungen über ihn getroffen: wie oft gemessen wird, welche Zeit im Stempel steht, was umgerechnet und was geschätzt wird. Am TurtleBot sind diese Entscheidungen versteckt, die Firmware des OpenCR-Boards sehen Sie im Betrieb nicht. Deshalb schauen wir zweimal hin. Zuerst an einem Arduino Nano, auf dem ein MEMS-Chip derselben Bauart sitzt, aber ein anderer als auf dem OpenCR, und dessen Firmware und Treiber wir selbst geschrieben haben. Dort ist jeder Schritt sichtbar, und wir können zeigen, was schiefgehen kann. Danach stellen wir dieselben fünf Fragen dem echten Treiber Ihres TurtleBots. Die Antworten stehen in keinem Datenblatt, nur im Code. Diese fünf Fragen sind das, was Sie aus diesem Abschnitt mitnehmen sollen: Sie gelten genauso für den Kameratreiber in VL 05, dort als erste Stufe der Bildverarbeitung, und für den LiDAR-Treiber in VL 07. Und später stellen Sie dieselben fünf Fragen an jede Verarbeitungsstufe, die Sie selbst schreiben.
 
 ### Messkette am Nano: vom Chip zur ROS-Nachricht
 
@@ -900,22 +900,130 @@ flowchart LR
 > **Hinweis – Odometrie ist ein Verfahren, kein Sensor:** Rad-Odometrie nutzt die Encoder, **visuelle Odometrie** die Verschiebung von Bildmerkmalen zwischen zwei Kamerabildern, LiDAR-Odometrie den Vergleich zweier Scans. Alle summieren Bewegungsschritte auf – und alle driften.
 
     --{{0}}--
-Die Odometrie ist kein eigener Sensor, sondern eine Rechnung aus den Messungen der Radencoder und der IMU. Dasselbe Verfahren gibt es mit anderen Sensoren: Bei der visuellen Odometrie schätzt man die Bewegung daraus, wie sich markante Punkte von einem Kamerabild zum nächsten verschieben. Welcher Sensor die Schritte liefert, ändert nichts am Grundproblem: Aufsummierte Schritte driften. Die Encoder melden, wie weit sich jedes Rad gedreht hat; mit dem Radradius folgt daraus der Weg des Roboters. Für die Richtung nimmt der Treiber des TurtleBots in der Standardeinstellung nicht die Räder, sondern den Gierwinkel der IMU. Weg aus den Rädern und Richtung aus einem Kreisel: Das ist Koppelnavigation, wie sie auch Schiffe und Flugzeuge lange benutzt haben. Andere Antriebsarten wie die Lenkung eines Autos betrachten wir erst in VL 12; hier geht es nur um den Differentialantrieb des TurtleBots.
+Erinnern Sie sich an die erste Beobachtung: eine Runde gefahren, wieder am Start, und /odom meldet eine andere Pose. Woher kommt diese Zahl überhaupt? Die Odometrie ist kein eigener Sensor, sondern eine Rechnung. Die Encoder melden, wie weit sich jedes Rad gedreht hat, daraus folgt der Weg. Die Richtung nimmt der TurtleBot in der Standardeinstellung von der IMU. Weg aus den Rädern, Richtung aus einem Kreisel: Das ist Koppelnavigation. Und egal, welcher Sensor die Schritte liefert, auch bei der visuellen Odometrie mit Kamerabildern: Wer Schritte aufsummiert, driftet. Wir rechnen jetzt nach, wie aus zwei Radwinkeln eine Pose wird, und sehen dann, wo dabei die Fehler entstehen.
 
-### Differentialantrieb
+### Differentialantrieb: Herleitung
+
+    {{0-1}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 280px;">
+
+![Draufsicht des TurtleBots: zwei Räder im Abstand L auf einer Achse, das linke mit kürzerem, das rechte mit längerem Geschwindigkeitspfeil](images/odo_icr_1.svg "Schritt 1: Jedes Rad hat seine eigene Geschwindigkeit (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**1 · Vom Radwinkel zur Radgeschwindigkeit**
 
 $$
-v = \frac{v_R + v_L}{2} \qquad \omega = \frac{v_R - v_L}{L}
+v_L = r\,\dot{\varphi}_L \qquad v_R = r\,\dot{\varphi}_R
 $$
 
-+ $v_L, v_R$: Geschwindigkeit des linken und rechten Rads
-+ $L = 0{,}160$ m: Spurweite des TurtleBots
-+ gleich schnell → geradeaus; entgegengesetzt → Drehung auf der Stelle
-+ Kurvenradius: $R = v / \omega$ – je kleiner der Unterschied, desto größer der Bogen
-+ TurtleBot: ω aus den Rädern nur mit `use_imu: false`; Bewegungsmodell in VL 10/11
++ $\dot{\varphi}$: Drehrate des Rads aus dem Encoder, Radradius $r = 0{,}033$ m, Spurweite $L = 0{,}160$ m
++ Annahme 1: Das Rad rollt ab, ohne durchzurutschen
++ Annahme 2: Das Rad rutscht nicht seitlich
++ gesucht: $v$ und $\omega$ des Roboters
+
+**Frage an Sie:** Ein Rad kann nur rollen. Um welchen Punkt kann sich der Roboter dann überhaupt drehen?
+
+</div>
+
+</section>
+
+************************************************************
+
+    {{1-2}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 280px;">
+
+![Wie Schritt 1, zusätzlich eine gestrichelte Gerade durch beide Pfeilspitzen, die die verlängerte Radachse im Momentanpol schneidet, Abstand R zur Robotermitte](images/odo_icr_2.svg "Schritt 2: Die Gerade durch die Pfeilspitzen trifft die Achse im Momentanpol (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**2 · Der Momentanpol**
+
++ jede Bewegung eines starren Körpers in der Ebene ist in diesem Moment eine **Drehung um einen Punkt**: den Momentanpol (engl. *instantaneous center of rotation*, ICR); reine Verschiebung: Pol im Unendlichen
++ Räder rutschen nicht seitlich → der Pol liegt auf der verlängerten **Radachse**
++ bei einer Drehung wächst die Geschwindigkeit linear mit dem Abstand zum Pol
++ → die Gerade durch beide Pfeilspitzen schneidet die Achse im Pol
+
+</div>
+
+</section>
+
+************************************************************
+
+    {{2}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 280px;">
+
+![Wie Schritt 2, zusätzlich die Kreisbögen beider Räder und der Robotermitte um den Momentanpol sowie die Geschwindigkeit v der Mitte und die Drehrate omega](images/odo_icr_3.svg "Schritt 3: Alle Punkte des Roboters drehen sich mit derselben Drehrate um den Pol (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**3 · Gleichungen aufstellen und lösen**
+
+$$
+v_L = \omega \left(R - \tfrac{L}{2}\right) \qquad v_R = \omega \left(R + \tfrac{L}{2}\right)
+$$
+
+subtrahieren: $v_R - v_L = \omega L$
+
+$$
+\boxed{\omega = \frac{v_R - v_L}{L}}
+$$
+
+addieren: $v_R + v_L = 2\,\omega R = 2v$, denn die Mitte liegt im Abstand $R$ zum Pol: $v = \omega R$
+
+$$
+\boxed{v = \frac{v_R + v_L}{2}} \qquad R = \frac{v}{\omega}
+$$
+
++ Vorzeichen: $\omega > 0$ Linksdrehung, Pol links ($R > 0$)
++ Beispiel: $v_L = 0{,}10$, $v_R = 0{,}14$ m/s → $\omega = 0{,}25$ rad/s, $R = 0{,}48$ m
++ Sonderfälle: $v_R = v_L$ → geradeaus ($R \to \infty$); $v_R = -v_L$ → auf der Stelle ($R = 0$)
++ TurtleBot im Standard (`use_imu: true`): $v$ aus den Rädern, $\omega$ bzw. $\Delta\theta$ aus der IMU – die Rad-Formel für $\omega$ gilt mit `use_imu: false`
+
+</div>
+
+</section>
+
+************************************************************
 
     --{{0}}--
-Der TurtleBot hat zwei unabhängig angetriebene Räder auf einer Achse und vorn und hinten nur Stützkugeln. Die Geschwindigkeit des Roboters ist der Mittelwert der beiden Radgeschwindigkeiten. Seine Drehrate ergibt sich aus dem Unterschied, geteilt durch den Abstand der Räder, die Spurweite. Drehen beide Räder gleich schnell, fährt er geradeaus. Drehen sie gleich schnell in entgegengesetzte Richtungen, dreht er sich auf der Stelle. Aus v und Omega haben Sie in VL 01 den Fahrbefehl gebaut; hier geht es in die umgekehrte Richtung, von den gemessenen Rädern zur Bewegung. Diese Gleichungen brauchen Sie wieder als Bewegungsmodell in der Sensorfusion, auch wenn der TurtleBot-Treiber die Drehung standardmäßig von der IMU nimmt.
+Die Encoder liefern uns zwei Zahlen: wie schnell sich das linke und das rechte Rad drehen. Multipliziert mit dem Radradius wird daraus die Geschwindigkeit, mit der jedes Rad über den Boden rollt. Die beiden Räder sitzen 16 Zentimeter auseinander, das ist die Spurweite L. Was wir aber wissen wollen, ist etwas anderes: Wie schnell fährt der Roboter, und wie schnell dreht er sich? Für die Antwort brauchen wir zwei Annahmen, und beide sollten Sie sich merken, weil genau sie später verletzt werden. Erstens: Das Rad rollt ab, ohne durchzurutschen. Zweitens: Es rutscht nicht seitlich weg. Bevor wir weiterrechnen, überlegen Sie kurz: Wenn ein Rad nur rollen kann, um welchen Punkt kann sich der ganze Roboter dann drehen?
+
+    --{{1}}--
+Jetzt kommt der Trick, der die Rechnung einfach macht. Wie auch immer sich ein starrer Körper in der Ebene bewegt, in jedem Augenblick dreht er sich um einen Punkt. Diesen Punkt nennt man Momentanpol. Wo liegt er beim TurtleBot? Ein Rad kann sich nur in Rollrichtung bewegen, also muss der Pol irgendwo auf der verlängerten Radachse liegen; sonst müsste das Rad seitlich rutschen. Und weil bei einer Drehung die Geschwindigkeit mit dem Abstand zum Drehpunkt wächst, finden wir den Pol mit dem Lineal: Wir zeichnen beide Pfeile im selben Maßstab, verbinden die Pfeilspitzen, und wo diese Gerade die Achse schneidet, liegt der Pol.
+
+    --{{2}}--
+Beide Räder drehen sich mit derselben Drehrate Omega um den Pol, das linke auf dem Radius R minus L halbe, das rechte auf R plus L halbe. Zwei Gleichungen, zwei Unbekannte. Ziehen wir sie voneinander ab, fällt R heraus: Die Drehrate ist die Differenz der Radgeschwindigkeiten durch die Spurweite. Addieren wir sie, bekommen wir zweimal Omega R, und das ist zweimal die Geschwindigkeit der Mitte, denn auch sie fährt auf einem Kreis um den Pol. Also ist v der Mittelwert der Räder. Zum Gefühl für die Größen: Ist das rechte Rad nur vier Zentimeter pro Sekunde schneller, fährt der Roboter einen Kreis von fast einem Meter Durchmesser. Kleine Unterschiede zwischen den Rädern haben große Wirkung auf die Richtung. Der TurtleBot nimmt die Drehung in der Standardeinstellung ohnehin nicht aus den Rädern, sondern aus der IMU; aus den Rädern kommt nur der Weg. Die Formel für Omega brauchen Sie trotzdem: wenn die IMU abgeschaltet ist, und später als Bewegungsmodell in der Sensorfusion.
+
+<details>
+<summary>Zum Nachlesen: Lage des Pols in drei Fällen, Weg zurück zu <code>/cmd_vel</code></summary>
+
+![Drei Draufsichten: gleich lange Pfeile, Fahrt geradeaus; rechter Pfeil länger, Momentanpol links neben dem Roboter; Pfeile entgegengesetzt, Momentanpol in der Robotermitte](images/odo_sonderfaelle.svg "Lage des Momentanpols in drei Fällen (erzeugte Darstellung).")
+
++ Lage des Pols allgemein: $R = \dfrac{L}{2} \cdot \dfrac{v_R + v_L}{v_R - v_L}$
++ steht das linke Rad, liegt der Pol unter ihm: $R = L/2 = 8$ cm
++ umgekehrt aus einem Fahrbefehl (VL 01): $v_{L,R} = v \mp \omega \tfrac{L}{2}$ – das rechnet die Firmware des OpenCR aus `/cmd_vel`
++ TurtleBot: ω aus den Rädern nur mit `use_imu: false`; Standard: ω aus der IMU
+
+</details>
 
 <details>
 <summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
@@ -938,6 +1046,151 @@ $\omega = (0{,}14 - 0{,}10)/0{,}160 = 0{,}25$ rad/s, positiv, also eine Linkskur
 
 </details>
 
+### Ein Zeitschritt: vom Bogen zur Pose
+
+    {{0-1}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 280px;">
+
+![Kreisbogen von Pose k mit Richtung theta zu Pose k+1 mit Richtung theta plus delta theta, um den Momentanpol mit dem Winkel delta theta](images/odo_schritt_1.svg "Schritt 1: Innerhalb eines Zeitschritts fährt der Roboter ein Stück Kreisbogen (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**1 · Von $\Delta s$ und $\Delta\theta$ zur Pose**
+
+$$
+\Delta s = \frac{\Delta s_R + \Delta s_L}{2} \qquad \Delta\theta = \frac{\Delta s_R - \Delta s_L}{L} \qquad \Delta s_{L,R} = r\,\Delta\varphi_{L,R}
+$$
+
++ TurtleBot: alle $\Delta t = 50$ ms (20 Hz); im Standard $\Delta\theta$ aus dem IMU-Gierwinkel
++ Ausrichtung: geschenkt
+
+$$
+\theta_{k+1} = \theta_k + \Delta\theta
+$$
+
++ Position: $\Delta s$ in eine Richtung $\alpha$ auftragen, im Frame `odom`
+
+$$
+x_{k+1} = x_k + \Delta s\cos\alpha \qquad y_{k+1} = y_k + \Delta s\sin\alpha
+$$
+
++ Annahme: $v$, $\omega$ während $\Delta t$ konstant → **Kreisbogen** um den Momentanpol
+
+**Frage an Sie:** Welches $\alpha$ – die alte Richtung $\theta_k$, die neue $\theta_k + \Delta\theta$ oder etwas dazwischen?
+
+</div>
+
+</section>
+
+************************************************************
+
+    {{1-2}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 280px;">
+
+![Wie Schritt 1, zusätzlich die Sehne von Pose k nach Pose k+1; sie schließt mit der alten Richtung den Winkel delta theta halbe ein](images/odo_schritt_2.svg "Schritt 2: Die Sehne zeigt genau in die Richtung in der Mitte des Schritts (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**2 · Die Sehne liefert $\alpha$**
+
++ Dreieck Pol – Pose $k$ – Pose $k{+}1$: zwei Seiten $R$, Winkel $\Delta\theta$ → **gleichschenklig**
++ halbe Sehne: $R\sin\frac{\Delta\theta}{2}$ → Länge $2R\sin\frac{\Delta\theta}{2}$
++ Fahrtrichtung = Tangente; die Sehne liegt symmetrisch zwischen $\theta$ und $\theta + \Delta\theta$
++ → Richtung der Sehne: **Mittelwinkel** $\alpha = \theta + \frac{\Delta\theta}{2}$ (Richtung in der Mitte des Schritts)
+
+$$
+\Delta x = 2R\sin\tfrac{\Delta\theta}{2}\,\cos\!\left(\theta + \tfrac{\Delta\theta}{2}\right)
+\qquad
+\Delta y = 2R\sin\tfrac{\Delta\theta}{2}\,\sin\!\left(\theta + \tfrac{\Delta\theta}{2}\right)
+$$
+
++ Problem: geradeaus ist $\Delta\theta = 0$, also $R = \Delta s / 0 \to \infty$ – die Formel wird zu „$\infty \cdot 0$“, so nicht rechenbar
+
+</div>
+
+</section>
+
+************************************************************
+
+    {{2}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1; min-width: 280px;">
+
+![Wie Schritt 2, zusätzlich ein Endpunkt: Weg der Länge delta s in Richtung des Mittelwinkels, er landet fast auf Pose k+1](images/odo_schritt_3.svg "Schritt 3: Bogenlänge statt Sehnenlänge – selbst bei übertrieben großer Drehung landet der Punkt fast auf Pose k+1 (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**3 · Näherung: Länge der Sehne ≈ Länge des Bogens**
+
+$2R\sin\frac{\Delta\theta}{2} \approx R\,\Delta\theta = \Delta s$ → $R$ fällt heraus, die Richtung bleibt exakt
+
+$$
+\begin{aligned}
+x_{k+1} &= x_k + \Delta s \cos\!\left(\theta_k + \tfrac{\Delta\theta}{2}\right)\\
+y_{k+1} &= y_k + \Delta s \sin\!\left(\theta_k + \tfrac{\Delta\theta}{2}\right)\\
+\theta_{k+1} &= \theta_k + \Delta\theta
+\end{aligned}
+$$
+
++ funktioniert auch geradeaus
++ Sehne/Bogen bei 20 Hz und maximaler Drehrate (2,84 rad/s): 99,92 %
+
+</div>
+
+</section>
+
+************************************************************
+
+    --{{0}}--
+Die Formeln für v und Omega gelten für einen Augenblick. Der Treiber bekommt aber alle fünfzig Millisekunden neue Radwinkel und muss daraus die neue Pose machen. Aus den Winkeländerungen werden wie eben der Weg der Mitte, Delta s, und die Drehung, Delta Theta. Beim TurtleBot kommt die Drehung im Standard sogar aus der IMU. Die Frage ist jetzt: Wie kommen wir von diesen beiden Zahlen zur Pose? Die Ausrichtung ist geschenkt, wir addieren einfach Delta Theta. Für die Position müssen wir den Weg Delta s in x und y zerlegen, und dafür brauchen wir eine Richtung, nennen wir sie Alpha. Nur: Der Roboter hat sich während des Schritts gedreht. Nehmen wir an, dass Geschwindigkeit und Drehrate in den fünfzig Millisekunden konstant bleiben, dann fährt er ein Stück Kreisbogen um den Momentanpol. Welche Richtung nehmen wir also: die alte, die neue oder etwas dazwischen?
+
+    --{{1}}--
+Die Antwort steckt in einem Dreieck. Pol, alte Pose und neue Pose bilden ein Dreieck mit zwei gleich langen Seiten, beide sind der Radius R. Es ist also gleichschenklig und damit symmetrisch. Die halbe Sehne ist R mal Sinus des halben Drehwinkels, die ganze Sehne das Doppelte. Und die Richtung? Die Fahrtrichtung ist immer die Tangente an den Kreis. Am Anfang zeigt sie in Richtung Theta, am Ende in Richtung Theta plus Delta Theta. Wegen der Symmetrie liegt die Sehne genau in der Mitte dazwischen: Theta plus der halbe Drehwinkel. Das ist unser Alpha. Wir nennen ihn Mittelwinkel, die Richtung in der Mitte des Schritts. Damit können wir die neue Position exakt ausrechnen. Einen Haken hat die Formel aber: Sie braucht den Radius, und beim Geradeausfahren ist Delta Theta null, der Radius also unendlich groß, und die Formel multipliziert unendlich mit null. So kann der Rechner das nicht ausrechnen.
+
+    --{{2}}--
+Deshalb nähert man nur die Länge: Statt der Sehne nimmt man die Bogenlänge Delta s, die wir aus den Rädern ohnehin kennen. Bei kleinen Drehungen sind beide fast gleich lang, und der Radius verschwindet aus der Rechnung. Die Richtung bleibt exakt der Mittelwinkel. Wie gut ist diese Näherung? Selbst wenn sich der TurtleBot mit seiner höchsten Drehrate dreht, ist die Sehne in einem Schritt nur acht Zehntausendstel kürzer als der Bogen. Die Rechnung ist also nicht das Problem der Odometrie. Das Problem sind die beiden Annahmen vom Anfang.
+
+<details>
+<summary>Zum Nachlesen: Euler oder Mittelwinkel?</summary>
+
+Wer die Odometrie nicht über den Bogen, sondern über die Geschwindigkeiten aufschreibt, landet fast automatisch bei dieser Schleife:
+
+```cpp
+x     += v * cos(theta) * dt;   // Position mit der Richtung von vor der Drehung
+y     += v * sin(theta) * dt;
+theta += omega * dt;            // gedreht wird erst danach
+```
+
+So rechnet auch das ROS-Tutorial „Publishing Odometry Information over ROS“ ([`odometry_publisher.cpp`](https://github.com/ros-planning/navigation_tutorials/blob/indigo-devel/odometry_publisher_tutorial/src/odometry_publisher.cpp)). Numerisch ist das das explizite Euler-Verfahren: Für den ganzen Schritt gilt die alte Richtung $\theta_k$, als würde der Roboter erst geradeaus fahren und sich am Ende drehen. Diese Richtung hinkt der Sehne in jedem Schritt um $\Delta\theta/2$ hinterher. Bei konstanter Drehrate wirkt das wie ein fester Richtungsfehler: Die ganze Bahn ist um $\Delta\theta/2$ verdreht, der Fehler wächst mit dem Abstand vom Start. Nach dem Halbkreis sind das $30\,\text{cm} \cdot 0{,}025\,\text{rad} = 7{,}5$ mm:
+
+<!-- data-type="none" -->
+| Halbkreis, $R$ = 15 cm, $v$ = 0,15 m/s ($\omega$ = 1 rad/s), 20 Hz | Fehler am Ende |
+| :------------------------------------------------------------------ | -------------: |
+| Mittelwinkel $\theta_k + \Delta\theta/2$                            | 0,03 mm        |
+| Euler $\theta_k$                                                    | 7,5 mm         |
+
+Die bessere Formel kostet nur ein `+ delta_theta / 2.0` – deshalb steht es im TurtleBot-Treiber. Wer in den Projekten selbst Posen aufsummiert, sollte die Reihenfolge im eigenen Code prüfen.
+
+
+</details>
+
 ### Pose-Update im TurtleBot-Treiber
 
 ```cpp
@@ -953,10 +1206,10 @@ robot_pose_[1] += delta_s * sin(robot_pose_[2] + delta_theta / 2.0);
 robot_pose_[2] += delta_theta;                              // [0] = x, [1] = y, [2] = θ
 ```
 
-+ C++: `->` Feld über einen Zeiger, `_` am Namensende = Variable des Objekts
-
++ C++: `_` am Namensende = Variable des Objekts
 + `wheel_l`, `wheel_r`: Drehwinkel der Räder seit dem letzten Schritt (rad)
-+ $\theta + \Delta\theta/2$: Richtung in der Mitte des Schritts
++ `imu_angle_`, `last_theta`: Gierwinkel der IMU jetzt und im vorigen Schritt
++ jede Zeile kennen Sie jetzt: $\Delta s$ und $\Delta\theta$ wie in der Herleitung, Mittelwinkel aus der Sehne
 + **keine Fusion:** jede Größe aus genau einer Quelle (`if use_imu_`), keine Gewichtung, keine Kovarianz → echte Fusion (EKF) in VL 10/11
 + gefiltert wird nur auf dem OpenCR: Drehrate + Beschleunigung → Rollen/Nicken gestützt, Gieren **ohne** Referenz
 
@@ -964,7 +1217,36 @@ robot_pose_[2] += delta_theta;                              // [0] = x, [1] = y,
 > **Merke:** Odometrie misst Bewegung, nicht Position. Die Pose ist eine Summe – jeder Fehler eines Schritts bleibt in allen folgenden enthalten.
 
     --{{0}}--
-So sieht das Pose-Update im echten Treiber aus. Der Weg ist der Mittelwert der beiden Radwege, Radius mal Drehwinkel. Die Drehung kommt in der Standardeinstellung aus der Änderung des IMU-Gierwinkels; nur wenn use_imu ausgeschaltet ist, rechnet der Treiber sie aus den Rädern und der Spurweite, also mit dem Differentialantrieb von eben. Den Weg zerlegt er mit dem Winkel in der Mitte des Schritts in x und y, wie in VL 03 bei der Pose in 2D, und addiert alles auf die bisherige Pose. Das ist dasselbe Prinzip wie bei der IMU: Die Odometrie integriert. Einen Fehler in einem Schritt wird sie nie wieder los. Eine Fusion im eigentlichen Sinn findet dabei nicht statt: Der Treiber schaltet nur um, welche Quelle eine Größe liefert, er wägt nicht ab, welchem Sensor er gerade mehr trauen sollte. Dafür bräuchte er Kovarianzen, und die lässt er leer. Gefiltert wird nur eine Ebene tiefer, auf dem OpenCR-Board: Dort stützt die Schwerkraft im Beschleunigungssensor Rollen und Nicken. Für das Gieren, also genau den Winkel, den die Odometrie braucht, gibt es ohne Magnetometer keine Referenz. Abwägen zwischen Sensoren lernen Sie in der Sensorfusion mit einem erweiterten Kalman-Filter.
+Jetzt lohnt der Blick in den echten Treiber, denn Sie erkennen jede Zeile wieder: Weg als Mittelwert der Radwege, Position mit dem Mittelwinkel. Nur die Drehung holt er in der Standardeinstellung nicht aus den Rädern, sondern aus der IMU. Ist das Sensorfusion? Nein. Der Treiber schaltet nur um, woher eine Größe kommt, er wägt nicht ab; dafür bräuchte er Kovarianzen, und die lässt er leer. Und merken Sie sich: Die Pose ist eine Summe. Was in einem Schritt falsch ist, bleibt für immer drin.
+
+<details>
+<summary>Zum Nachrechnen: ein Schritt in Zahlen</summary>
+
+**Gegeben:** In 50 ms zählt der linke Encoder 160 Schritte, der rechte 200. Start in $(0;\ 0;\ 0)$.
+
++ ein Encoderschritt: $2\pi r / 4096 = 2\pi \cdot 33\,\text{mm} / 4096 = 0{,}0506$ mm Radweg
+
+**1 · Radwege, Weg, Drehung**
+
+$$
+\Delta s_L = 8{,}10\,\text{mm} \quad \Delta s_R = 10{,}12\,\text{mm} \quad
+\Delta s = 9{,}11\,\text{mm} \quad
+\Delta\theta = \frac{2{,}02\,\text{mm}}{160\,\text{mm}} = 0{,}0127\,\text{rad} \approx 0{,}73°
+$$
+
+
+**2 · Pose-Update mit dem Mittelwinkel** $\theta + \Delta\theta/2 = 0{,}0063$ rad
+
+$$
+x = 9{,}11 \cdot \cos 0{,}0063 \approx 9{,}11\,\text{mm} \qquad
+y = 9{,}11 \cdot \sin 0{,}0063 \approx 0{,}06\,\text{mm} \qquad
+\theta = 0{,}0127\,\text{rad}
+$$
+
++ 9 mm in 50 ms: 0,18 m/s, leichte Linkskurve
++ das Ganze 20-mal pro Sekunde, jedes Ergebnis ist der Start des nächsten Schritts
+
+</details>
 
 ### Fehlerquellen der Odometrie
 
@@ -987,7 +1269,7 @@ So sieht das Pose-Update im echten Treiber aus. Der Weg ist der Mittelwert der b
 + `/odom` meldet 9,9 m: 10 cm Fehler, wächst mit der Strecke
 
     --{{0}}--
-Die Fehler der Odometrie sortiert man am besten danach, woher Weg und Richtung kommen. Der Weg stammt aus den Rädern: Ist der Radradius im Treiber falsch eingetragen, ist jeder Weg um denselben Anteil zu kurz oder zu lang; rutscht ein Rad durch, fehlt ein Stück. Die Richtung stammt beim TurtleBot aus der IMU und erbt deren Drift, genau die Drift, die Sie eben am Nano gesehen haben. Im Stillstand verhindert die Totzone der Firmware das Weglaufen; sobald sich der Roboter dreht oder ruckelt, liegt die Drehrate darüber, und der Bias wirkt wieder. Systematische Fehler kann man kalibrieren, zufällige nicht. Erinnern Sie sich an Übung 2: Dort haben abgespielte Fahrbefehle den Roboter nicht ans selbe Ziel gebracht. Odometrie ist besser, weil sie misst, was der Roboter wirklich getan hat. Aber auch sie driftet.
+Wo entstehen also die Fehler? Sortieren wir nach der Herkunft. Der Weg kommt aus den Rädern: Ist der Radradius falsch eingetragen, ist jeder Weg um denselben Anteil falsch; rutscht ein Rad durch, fehlt ein Stück. Die Richtung kommt aus der IMU und erbt deren Drift, genau die, die Sie am Nano gesehen haben. Systematische Fehler kann man kalibrieren, zufällige nicht. Erinnern Sie sich an Übung 2: Abgespielte Fahrbefehle haben den Roboter nicht ans Ziel gebracht. Odometrie ist besser, weil sie misst, was der Roboter wirklich getan hat. Aber auch sie driftet.
 
     --{{1}}--
 Zur Vorhersage: Jeder Schritt wird als ein Prozent zu kurzer Weg gezählt. Nach zehn Metern meldet die Odometrie 9,9 Meter, nach hundert Metern einen ganzen Meter zu wenig. Ein systematischer Fehler mittelt sich nicht heraus, er wächst mit der Strecke.
@@ -1004,6 +1286,28 @@ $0{,}05\,°/\text{s} \cdot 120\,\text{s} = 6°$ – unabhängig davon, wie genau
 
 </details>
 
+### Wie ein Richtungsfehler wächst
+
+**Vorhersage:** Der Roboter fährt 5 m geradeaus, die Richtung kommt aus den Rädern (`use_imu: false`). Bei jedem Schritt rutscht ein Rad ein wenig. Wächst der Fehler stärker längs oder quer zur Fahrtrichtung?
+
+    {{1}}
+************************************************************
+
+![Simulation von 300 Geradeausfahrten über 5 m: Endpunkte bei 1 bis 5 m als orange Punktwolken, die quer zur Fahrtrichtung immer breiter werden; quer sigma 2, 6, 12, 18, 26 cm, Fehler der Weglänge nur 0,20 bis 0,43 cm](images/odo_fehlerwolke.svg "Simulation der Rad-Odometrie (use_imu: false), angenommene Werte: 1-cm-Schritte, je Schritt 2 % Wegrauschen und 0,22° Richtungsrauschen durch Schlupf; 12 Fahrten als Linien (erzeugte Darstellung).")
+
++ fester Richtungsfehler $\delta\theta$ → quer $\approx d \cdot \delta\theta$: 1° nach 5 m sind 8,7 cm
++ Weglänge: Fehler addieren sich nur → $\sigma \propto \sqrt{d}$ (0,20 → 0,43 cm)
++ Richtung: Irrfahrt, $\sigma_\theta \propto \sqrt{s}$; quer wirkt jeder Richtungsfehler auf den ganzen restlichen Weg → $\sigma_\text{quer} \propto d^{3/2}$ (2 → 26 cm)
++ die **Richtung** ist die teure Größe → im Standard kommt sie aus der IMU: kein Schlupf mehr, dafür Bias in Kurven
+
+************************************************************
+
+    --{{0}}--
+Wir haben gesehen, dass die Rechnung selbst fast nichts kostet. Jetzt lassen wir die Annahmen fallen. Stellen Sie sich vor, der Roboter fährt fünf Meter geradeaus und nimmt die Richtung aus den Rädern. Bei jedem Schritt rutscht mal das eine, mal das andere Rad ein wenig, an einer Fuge, auf etwas Staub. Wo wird der Fehler am Ende größer sein, in Fahrtrichtung oder quer dazu?
+
+    --{{1}}--
+Wir haben das simuliert, mit angenommenen, aber plausiblen Größenordnungen. Die gefahrene Strecke kennt die Odometrie nach fünf Metern auf etwa einen halben Zentimeter genau. Quer zur Fahrtrichtung liegt der Endpunkt dagegen bis zu einem Viertelmeter daneben; selbst längs ist er mit gut einem Zentimeter etwas schlechter als die Weglänge, weil die verdrehte Richtung den Weg nach vorn verkürzt. Warum? Ein Fehler im Weg geht einmal in die Summe ein. Ein Fehler in der Richtung lenkt dagegen den ganzen restlichen Weg ab, ein Grad macht nach fünf Metern fast neun Zentimeter, und die Richtungsfehler summieren sich auch noch auf. Rechnet man das sauber mit Varianzen, wirkt der Richtungsfehler aus Schritt j auf alle folgenden Schritte, die Varianz quer wächst mit der Summe der Quadratzahlen, also mit n hoch drei, und die Streuung mit d hoch drei Halbe. Mit den Werten der Simulation ergibt die Formel knapp fünfundzwanzig Zentimeter nach fünf Metern, die Simulation sechsundzwanzig. Die Richtung ist also die teure Größe. Deshalb nimmt der TurtleBot sie aus der IMU; dann verdreht kein rutschendes Rad sie mehr, dafür wird in jeder Kurve der Bias mitintegriert. Ganz los wird man die Drift nur mit einer Referenz von außen.
+
 ### `/odom` und der Frame `odom`
 
 ```mermaid @mermaid
@@ -1011,7 +1315,7 @@ flowchart LR
   ODOM["odom<br/>Startpunkt der Odometrie"] -->|"Odometrie: driftet"| BF["base_footprint"]
   BF --> BL["base_link"]
   BL --> BS["base_scan"]
-  BS -.->|"statisch, selbst ergänzt (P 1)"| LA["laser<br/>frame_id von /scan"]
+  BS -.->|"statisch, von den Betreuern bereitgestellt"| LA["laser<br/>frame_id von /scan"]
   BL --> IMU["imu_link"]
   style ODOM fill:#ffe9b3,stroke:#b37400,color:#000
 ```
@@ -1058,6 +1362,7 @@ Nach drei Runden steht der Roboter wirklich wieder am Start. `/odom` meldet $(0{
 + Integrieren macht aus einem kleinen Bias eine wachsende Drift
 + Querempfindlichkeit: Störgröße mitmessen, unter festen Bedingungen kalibrieren oder den Wert nicht verwenden
 + Odometrie misst Bewegung, nicht Position; `odom` ist glatt, aber driftet – `map` korrigiert später
++ Differentialantrieb: $v$ und $\omega$ aus dem Momentanpol; Richtungsfehler wachsen quer zur Fahrt am stärksten
 + `orientation` der IMU und `/odom` sind Schätzungen
 + an jeden Treiber fünf Fragen: Rate, Stempel, Einheit/Frame, gemessen oder geschätzt, Unsicherheit
 
@@ -1067,10 +1372,25 @@ Zurück zur Leitfrage. Wem glaubt der Roboter? Kurzfristig der Odometrie und der
     {{1}}
 ************************************************************
 
-**Ausblick**
+**Ausblick: ein Grundschema für jeden Sensor**
 
+```mermaid @mermaid
+flowchart LR
+  G1["1 Messen<br/>Treiber, 5 Fragen"] --> G2["2 Korrigieren<br/>Kalibrierung"]
+  G2 --> G3["3 Einheit<br/>und Frame"]
+  G3 --> G4["4 Filtern,<br/>auswählen"]
+  G4 --> G5["5 Zusammenfassen,<br/>Modell"]
+  G5 --> G6["6 Größe für<br/>den Roboter"]
+  P["Prüfen"] -.-> G4
+  P -.-> G5
+  P -.-> G6
+```
+
++ **Odometrie heute:** Radwinkel → Radradius, Spurweite → $v$, $\omega$ → Integration → `/odom`
++ **VL 05–07:** Kamera und LiDAR als Pipeline nach demselben Schema – Stufe 1 ist jedes Mal die Messkette von heute
 + **VL 05, VL 06:** die Kamera – Bildverarbeitung, Kalibrierung
-+ **VL 07:** der LiDAR – Laufzeitmessung, Punktwolken
++ **VL 07:** der LiDAR – Laufzeitmessung, Scanpunkte
++ an jeden Treiber dieselben fünf Fragen – und an jede eigene Verarbeitungsstufe
 + **Ü 3:** Messreihen auswerten – Kenngrößen von heute
 + **VL 10/11:** Sensorfusion – die Drift wieder einfangen
 + **Ü 7, P 5:** Odometrie als Bewegungsmodell, σ als Kovarianz
@@ -1078,7 +1398,7 @@ Zurück zur Leitfrage. Wem glaubt der Roboter? Kurzfristig der Odometrie und der
 ************************************************************
 
     --{{1}}--
-In den nächsten Vorlesungen nehmen wir uns die beiden exterozeptiven Sensoren vor: zuerst die Kamera, dann den LiDAR, der seine Abstände über die Laufzeit des Lichts misst. In Übung 3 werten Sie Messreihen mit den Kenngrößen von heute aus. In der Sensorfusion im Sommersemester bringen Sie Odometrie und IMU so zusammen, dass die Drift in Grenzen bleibt. In Übung 7 und Praktikum 5 dient die Odometrie dann als Bewegungsmodell, und aus Sigma wird die Kovarianz.
+In den nächsten Vorlesungen nehmen wir uns die beiden exterozeptiven Sensoren vor: zuerst die Kamera, dann den LiDAR, der seine Abstände über die Laufzeit des Lichts misst. Beide behandeln wir als Pipeline, als Kette von Verarbeitungsstufen, und zwar nach demselben Grundschema, das die Odometrie heute schon hatte: messen, korrigieren, in Einheit und Frame des Roboters bringen, filtern, zu einem Modell zusammenfassen und eine Größe für den Roboter ableiten. Bei der Odometrie hieß das: Radwinkel, Radradius und Spurweite, Geschwindigkeit, Integration, odom. Die erste Stufe ist jedes Mal die Messkette von heute: Bevor wir ein Pixel oder einen Scanpunkt verarbeiten, stellen wir dem Treiber die fünf Fragen. Und dieselben fünf Fragen stellen Sie danach an jede Stufe, die Sie selbst schreiben: Wie lange rechnet sie, reicht sie den Zeitstempel weiter, in welcher Einheit und welchem Frame liefert sie, ist ihr Ergebnis gemessen oder geschätzt, und wie unsicher ist es? In Übung 3 werten Sie Messreihen mit den Kenngrößen von heute aus. In der Sensorfusion im Sommersemester bringen Sie Odometrie und IMU so zusammen, dass die Drift in Grenzen bleibt. In Übung 7 und Praktikum 5 dient die Odometrie dann als Bewegungsmodell, und aus Sigma wird die Kovarianz.
 
 ## Aufgabe der Woche
 
@@ -1086,14 +1406,14 @@ In den nächsten Vorlesungen nehmen wir uns die beiden exterozeptiven Sensoren v
 
 1. **Seitliche Auflösung:** Wie breit muss ein Hindernis in 2 m Entfernung mindestens sein, damit es sicher von zwei Strahlen des C1 getroffen wird?
 2. **Gyro-Drift:** Bias kalt geschätzt, dann sofort 15 K wärmer (vereinfacht); Nullpunkt wandert 0,015 °/s je K. Winkelfehler nach 10 min?
-3. **Ticks → Pose (ohne IMU):** In einem Zeitschritt zählt der linke Encoder 400 Ticks, der rechte 480 Ticks. Berechnen Sie $\Delta s$ und $\Delta\theta$.
+3. **Ticks → Pose (ohne IMU):** In einem Zeitschritt von 50 ms zählt der linke Encoder 180 Schritte, der rechte 140. Berechnen Sie $\Delta s$, $\Delta\theta$ und die Pose nach dem Schritt, Start in $(0;\ 0;\ 0)$.
 
 <details>
 <summary>Lösungshinweise anzeigen</summary>
 
 1. Zwei Strahlen liegen $2\,\text{m} \cdot 0{,}72° \cdot \pi/180° \approx 25$ mm auseinander. Ab etwa 5 cm treffen sicher zwei Strahlen; ab 2,5 cm sicher einer.
 2. Zusätzlicher Bias $15 \cdot 0{,}015 = 0{,}225\,°/\text{s}$; nach 600 s: $135°$. Weil sich der Chip in Wirklichkeit langsam erwärmt, ist das eine obere Schranke.
-3. Je Tick 0,0506 mm: $\Delta s_L = 20{,}2$ mm, $\Delta s_R = 24{,}3$ mm; $\Delta s = 22{,}3$ mm, $\Delta\theta = 4{,}05\,\text{mm} / 160\,\text{mm} = 0{,}025$ rad $\approx 1{,}5°$.
+3. Je Schritt 0,0506 mm: $\Delta s_L = 9{,}11$ mm, $\Delta s_R = 7{,}09$ mm; $\Delta s = 8{,}10$ mm, $\Delta\theta = -2{,}02\,\text{mm} / 160\,\text{mm} = -0{,}0127$ rad $\approx -0{,}73°$ (Rechtskurve). Pose: $x \approx 8{,}10$ mm, $y = 8{,}10 \cdot \sin(-0{,}0063) \approx -0{,}05$ mm, $\theta = -0{,}0127$ rad.
 
 </details>
 
@@ -1157,6 +1477,6 @@ Vier Fragen zur Selbstkontrolle: zu Auflösung und Genauigkeit, zum Zeitstempel,
 
 --------------------------------------------------------------------------------
 
-**🗺️ Nächster Halt:** VL 05 · Bildverarbeitung (Mi 9.12. · 11:30–13:00) – Sie heben Fahrbahnmarkierungen und Ampelfarben im Kamerabild hervor – der erste Schritt zur Spurerkennung. [Auf der Kurslandkarte ansehen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=05)
+**🗺️ Nächster Halt:** VL 05 · Bildverarbeitung (Mi 9.12. · 11:30–13:00) – Sie lernen je Stufe der Kamera-Pipeline mehrere Verfahren kennen und vergleichen Varianten an Testfällen – die Bausteine Ihrer eigenen Spurerkennung. [Auf der Kurslandkarte ansehen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=05)
 
 <!-- kurslandkarte:ausblick-ende -->
