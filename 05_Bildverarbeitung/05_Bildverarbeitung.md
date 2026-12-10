@@ -2,12 +2,16 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.4.3
+version:  0.5.1
 language: de
 narrator: Deutsch Female
 
-import:  https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/refs/heads/master/config.md
+import:  https://github.com/liascript/CodeRunner
+         https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/refs/heads/master/config.md
          https://raw.githubusercontent.com/liaTemplates/mermaid_template/master/README.md
+
+@opencv: @LIA.eval(`["hilfe.py", "main.py"]`, `none`, `python3 main.py`, `*`)
+@python: @LIA.eval(`["main.py"]`, `none`, `python3 main.py`)
 
 -->
 
@@ -141,13 +145,13 @@ Ihr TurtleBot schaut schräg nach vorn auf die Fahrbahn. Links sehen Sie, was se
 
 + Linse: gerade Linien erscheinen gebogen, am Rand am stärksten
 + Perspektive: nach oben schmaler und kürzer
-+ → jede Größe in Pixeln hängt von der Zeile ab
++ → jede Größe in Pixeln hängt von der Lage im Bild ab, vor allem von der Zeile
 + Draufsicht: Linien gerade, parallel, überall gleich breit
 
 ************************************************************
 
     --{{1}}--
-Im Rohbild ist das schwerer, als es aussieht. Die Linse biegt gerade Linien, am Bildrand am stärksten: Die rechte Randlinie ist in Wirklichkeit gerade. Die Perspektive macht alles, was weiter weg liegt, schmaler und kürzer. Ein Strich der Mittellinie ist unten im Bild viel größer als oben, und das Papierschnipsel wirkt größer als ein Strich. Jede Breite oder Länge in Pixeln hinge also von der Zeile ab. Rechts sehen Sie dieselbe Szene von oben: Die Linien sind gerade, parallel und überall gleich breit. Daran rechnen wir heute. Diese Draufsicht ist allerdings idealisiert. Nah am Roboter sieht die echte Kamera nur einen schmalen Streifen, die Ecken bleiben dort schwarz. Das sehen Sie morgen.
+Im Rohbild ist das schwerer, als es aussieht. Die Linse biegt gerade Linien, am Bildrand am stärksten: Die rechte Randlinie ist in Wirklichkeit gerade. Die Perspektive macht alles, was weiter weg liegt, schmaler und kürzer. Ein Strich der Mittellinie ist unten im Bild viel größer als oben, und das Papierschnipsel wirkt länger als ein Strich, obwohl es in Wirklichkeit kürzer ist. In Fahrtrichtung schrumpfen Längen sogar schneller als Breiten. Jede Breite oder Länge in Pixeln hinge also von der Lage im Bild ab. Rechts sehen Sie dieselbe Szene von oben: Die Linien sind gerade, parallel und überall gleich breit. Daran rechnen wir heute. Diese Draufsicht ist allerdings idealisiert. Nah am Roboter sieht die echte Kamera nur einen schmalen Streifen, direkt vor den Rädern womöglich gar nichts; die Ecken bleiben dort schwarz. Das sehen Sie morgen.
 
     {{2}}
 ************************************************************
@@ -186,14 +190,14 @@ flowchart LR
 ```
 
 + 2 + 3 machen aus dem Rohbild die Draufsicht – morgen in VL 06
-+ bis Stufe 7 in Pixeln; erst Stufe 8 rechnet in Metern, mit $K$, $D$, $H$ und Maßstab aus 2 + 3
-+ das Grundschema, feiner unterteilt: 2 + 3 ≙ Korrigieren und Frame, 4 + 5 ≙ Filtern, 6 + 7 ≙ Modell
++ bis Stufe 7 in Pixeln der Draufsicht; Stufe 8 rechnet in Meter um – nur mit Maßstab und Lage des Roboters im Bild, die 2 + 3 aus $K$, $D$, $H$ festlegen
++ das Grundschema, feiner unterteilt: 1 ≙ Messen, 2 + 3 ≙ Korrigieren und Frame (Einheit noch Pixel), 4 + 5 ≙ Filtern, 6 + 7 ≙ Modell, 8 ≙ Größe für den Roboter
 + je Stufe mehrere Verfahren – einige heute im Detail, andere mit Stärken und Schwächen
 
 ************************************************************
 
     --{{2}}--
-Der Weg vom Rohbild zur Lage in der Spur führt über eine Pipeline. Die Stufen zwei und drei machen aus dem Rohbild die Draufsicht; wie das geht, ist Thema von VL 06. Heute geht es um die Stufen eins und vier bis sieben. Achten Sie auf die beiden Kästen: Bis Stufe sieben rechnen wir in Pixeln. Erst Stufe acht gibt eine Lage in Metern aus, und dafür braucht sie, was die Stufen zwei und drei über die Kamera wissen: Verzeichnung, Homographie und Maßstab. Für jede Stufe gibt es mehrere Verfahren. Einige rechnen wir genau durch, andere ordnen wir nur nach Stärken und Schwächen ein. Welche Sie in Ihrer Spurerkennung verwenden, entscheiden Sie selbst.
+Der Weg vom Rohbild zur Lage in der Spur führt über eine Pipeline. Die Stufen zwei und drei machen aus dem Rohbild die Draufsicht; wie das geht, ist Thema von VL 06. Heute geht es um die Stufen eins und vier bis sieben. Achten Sie auf die beiden Kästen: Bis Stufe sieben rechnen wir in Pixeln. Erst Stufe acht gibt eine Lage in Metern aus. Dafür muss sie die Kamera nicht mehr kennen: Verzeichnung und Homographie haben die Stufen zwei und drei schon angewendet. Stufe acht braucht nur das Format der Draufsicht, also wie viele Millimeter ein Pixel ist und wo der Roboter im Bild steht. Für jede Stufe gibt es mehrere Verfahren. Einige rechnen wir genau durch, andere ordnen wir nur nach Stärken und Schwächen ein. Welche Sie in Ihrer Spurerkennung verwenden, entscheiden Sie selbst.
 
 ## Stufe 1: Fünf Fragen an den Kameratreiber
 
@@ -350,11 +354,66 @@ flowchart LR
 
 ![Links die ganze Draufsicht mit Achsen Spalte 0 bis 279 und Zeile 0 bis 199, Ursprung oben links; rechts ein vergrößerter Ausschnitt von 8 mal 8 Pixeln über der Kante der rechten Randlinie mit den Grauwerten als Zahlen, ein Pixel orange markiert](images/matrix_ausschnitt.png "Jedes Pixel ist eine Zahl: Ausschnitt an der Kante der rechten Randlinie (erzeugte Darstellung).")
 
-```python
-grau.shape, grau.dtype   # (200, 280), uint8 → 200 Zeilen, 280 Spalten, Werte 0 … 255
-grau[123, 190]           # Zeile 123, Spalte 190 → 171
-vorn = grau[0:100, :]    # Ausschnitt: obere Hälfte = weiter vorn
+**Ausführbar:** Code ändern, ▶ drücken – Ausgabe und Bilder erscheinen darunter
+
++ eingeklappter Hilfsblock: `lade()` holt eine erzeugte Draufsicht (`szene_hell.png`, `szene_dunkel.png`, `szene_streulicht.png`), `zeige()` setzt Bilder mit Titel nebeneinander – lesen müssen Sie ihn nicht
++ am eigenen Rechner: `grau = cv2.imread("bild.png", cv2.IMREAD_GRAYSCALE)` statt `lade()`
+
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python matrix.py
+from hilfe import lade, zeige
+
+grau = lade("szene_hell.png")
+print(grau.shape, grau.dtype)    # (Zeilen, Spalten), Datentyp
+print(grau[123, 190])            # Zeile 123, Spalte 190: an der rechten Randlinie
+print(grau.min(), grau.max())
+
+vorn = grau[0:100, :]            # obere Hälfte = weiter vor dem Roboter; ausprobieren: untere Hälfte
+print(vorn.shape)
+
+zeige("matrix.png", ("ganzes Bild", grau), ("grau[0:100, :]", vorn))
+```
+@opencv
+
+**Ausprobieren:** Schneiden Sie die untere Hälfte aus. Welche Zeilen sind das, und was liegt dort – nah am oder fern vom Roboter?
 
     {{1}}
 ************************************************************
@@ -390,21 +449,77 @@ Nichts Auffälliges: Zeile 190 und Spalte 123 gibt es, NumPy liefert brav einen 
 
 ### Masken und `np.nonzero`
 
-```python
-hell = grau > 110                      # Boolesche Maske, gleiche Form wie grau
-hell.sum()                             # 5744 helle Pixel
-zeilen, spalten = np.nonzero(hell)     # Koordinaten der hellen Pixel: erst Zeilen, dann Spalten
-dbg = cv2.cvtColor(grau, cv2.COLOR_GRAY2BGR)
-dbg[hell] = (0, 165, 255)              # alle hellen Pixel orange färben (BGR)
-maske = hell.astype(np.uint8) * 255    # OpenCV erwartet Masken als uint8 mit 0 und 255
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python maske.py
+import numpy as np
+import cv2
+from hilfe import lade, zeige
+
+grau = lade()
+hell = grau > 110                        # ausprobieren: 60 statt 110
+print("helle Pixel:", hell.sum())        # Boolesche Maske, gleiche Form wie grau
+zeilen, spalten = np.nonzero(hell)       # erst Zeilen, dann Spalten
+print("erste drei (Zeile, Spalte):", list(zip(zeilen[:3].tolist(), spalten[:3].tolist())))
+
+dbg = cv2.cvtColor(grau, cv2.COLOR_GRAY2BGR)
+dbg[hell] = (0, 165, 255)                # alle hellen Pixel orange färben (BGR)
+maske = hell.astype(np.uint8) * 255      # OpenCV erwartet Masken als uint8 mit 0 und 255
+zeige("maske.png", ("Maske", maske), ("Kontrollbild", dbg))
+```
+@opencv
+
+**Ausprobieren:** Schwelle 60 statt 110 – was wird zusätzlich hell? Erst vermuten, dann prüfen.
 
 **Datentyp `uint8`:** rechnet modulo 256
 
-```python
-np.array([200], np.uint8) + 60                                          # → [4], ohne Warnung
-heller = np.clip(grau.astype(np.int16) + 60, 0, 255).astype(np.uint8)  # erst größer rechnen, dann begrenzen
+```python uint8.py
+import numpy as np
+
+wert = np.array([200], np.uint8)
+print(wert + 60)                                               # uint8 rechnet modulo 256
+print(np.clip(wert.astype(np.int16) + 60, 0, 255).astype(np.uint8))   # erst größer rechnen, dann begrenzen
 ```
+@python
+
+**Ausprobieren:** Was ergibt `250 + 10` in `uint8`? Erst rechnen, dann einsetzen.
 
     --{{0}}--
 Ein Vergleich fragt alle Pixel zugleich, heraus kommt eine Boolesche Maske. Wir zählen sie, färben mit ihr ein, und np.nonzero liefert die Koordinaten, wieder erst die Zeilen. Und der Datentyp: Ein Byte zählt nur bis zweihundertfünfundfünfzig, zweihundert plus sechzig ergibt vier, ohne Warnung. Rechnen Sie in einem größeren Typ und begrenzen Sie danach.
@@ -568,10 +683,59 @@ $$
 
 </section>
 
-```python
-T, maske = cv2.threshold(grau, 110, 255, cv2.THRESH_BINARY)                    # T = 110.0
-T, maske = cv2.threshold(grau, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)    # T = 109.0
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python schwellwert.py
+import cv2
+from hilfe import lade, zeige
+
+grau = lade("szene_hell.png")
+T_fest, fest = cv2.threshold(grau, 110, 255, cv2.THRESH_BINARY)   # ausprobieren: 90, 130
+T_otsu, otsu = cv2.threshold(grau, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+print("feste Schwelle:", T_fest, "  Otsu:", T_otsu)
+
+zeige("schwellwert.png", ("Graubild", grau), (f"Schwelle {T_fest:.0f}", fest), (f"Otsu: T = {T_otsu:.0f}", otsu))
+```
+@opencv
+
+**Ausprobieren:** Feste Schwelle 90 und 130 – was verschwindet zuerst, Reflex oder Linien? Erst schätzen, dann prüfen.
 
 > [!WARNING]
 > **Stolperfalle – zwei Rückgabewerte:** `cv2.threshold` liefert `(T, maske)`. Wer `maske = cv2.threshold(...)` schreibt, bekommt ein Tupel und erst in der nächsten Funktion einen rätselhaften Fehler.
@@ -650,23 +814,76 @@ I_\text{aus}(z, s) = \sum_{i=-1}^{1} \sum_{j=-1}^{1} I(z+i,\ s+j)\cdot K(i, j) \
 $$
 
 $$
-G_s = \begin{pmatrix}1\\2\\1\end{pmatrix} \cdot \begin{pmatrix}-1 & 0 & 1\end{pmatrix} = \begin{pmatrix}-1 & 0 & 1\\-2 & 0 & 2\\-1 & 0 & 1\end{pmatrix}
+K_s = \begin{pmatrix}1\\2\\1\end{pmatrix} \cdot \begin{pmatrix}-1 & 0 & 1\end{pmatrix} = \begin{pmatrix}-1 & 0 & 1\\-2 & 0 & 2\\-1 & 0 & 1\end{pmatrix}
+\qquad
+G_s = I * K_s
 \qquad
 |\nabla I| = \sqrt{G_s^2 + G_z^2}
 $$
 
 + Zeile $(-1\ 0\ 1)$: Differenz quer → Ableitung nach der Spalte
 + Spalte $(1\ 2\ 1)$: Mittelung über drei Zeilen → weniger Rauschen
-+ $G_z$: dasselbe gedreht; Betrag und Richtung $\arctan(G_z / G_s)$
++ $K_z$: dasselbe gedreht, liefert $G_z$; Betrag und Richtung $\operatorname{atan2}(G_z, G_s)$
 + erste **Nachbarschaftsoperation**: das Ergebnis hängt vom 3 × 3-Umfeld ab
 + Skala: `cv2.Sobel` liefert ≈ 8 × die Ableitung von oben – hier ≈ ±400 statt ±50
 + Canny vergleicht seine Schwellen 50/150 mit $|G_s| + |G_z|$ (L1-Norm, Standard)
 
-```python
-gs = cv2.Sobel(grau, cv2.CV_64F, 1, 0, ksize=3)     # Ableitung nach der Spalte; CV_64F: negative Werte erlaubt
-gz = cv2.Sobel(grau, cv2.CV_64F, 0, 1, ksize=3)     # Ableitung nach der Zeile
-betrag = np.hypot(gs, gz)
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python sobel.py
+import numpy as np
+import cv2
+from hilfe import lade, zeige
+
+grau = lade()
+gs = cv2.Sobel(grau, cv2.CV_64F, 1, 0, ksize=3)   # Ableitung nach der Spalte; CV_64F: negative Werte erlaubt
+gz = cv2.Sobel(grau, cv2.CV_64F, 0, 1, ksize=3)   # Ableitung nach der Zeile; ausprobieren: ksize=5
+betrag = np.hypot(gs, gz)
+print("gs in Zeile 120, Spalten 186 bis 199:")
+print(np.round(gs[120, 186:200]).astype(int))      # eine Linie, zwei Kanten
+
+zeige("sobel.png", ("gs (grau = 0)", gs), ("gz (grau = 0)", gz), ("Betrag", betrag))
+```
+@opencv
+
+**Ausprobieren:** Welches Vorzeichen hat `gs` an der linken Kante einer hellen Linie, welches an der rechten – und warum? Mit `ksize=5`: Wie ändern sich die Zahlen?
 
 $^{*}$ streng genommen eine Korrelation: Bei der Faltung wird der Kern gespiegelt; bei Sobel kehrt das nur das Vorzeichen um.
 
@@ -682,11 +899,61 @@ Eine Differenz von Nachbarn reagiert auch auf jedes Rauschkorn. Sobel nimmt desh
 3. **Non-Maximum-Suppression:** quer zur Kante nur das Maximum behalten → 1 px breit
 4. **Hysterese:** über 150 sicher Kante, 50–150 nur, wenn an einer sicheren Kante hängend
 
-```python
-# cv2.Canny glättet nicht selbst – die erzeugte Draufsicht ist schon weich,
-# echte Bilder vorher glätten, z. B. cv2.GaussianBlur(grau, (5, 5), 1.0)
-kanten = cv2.Canny(grau, 50, 150)    # untere und obere Schwelle auf den Gradientenbetrag
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python canny.py
+import cv2
+from hilfe import lade, zeige
+
+grau = lade()
+# echte Bilder vorher glätten, z. B. grau = cv2.GaussianBlur(grau, (5, 5), 1.0)
+kacheln = []
+for unten, oben in [(50, 150), (20, 60), (150, 400)]:
+    kanten = cv2.Canny(grau, unten, oben)
+    print(f"Schwellen {unten}/{oben}: {cv2.countNonZero(kanten)} Kantenpixel")
+    kacheln.append((f"Canny {unten}/{oben}", kanten))
+zeige("canny.png", *kacheln)
+```
+@opencv
+
+**Ausprobieren:** Bei welchen Schwellen erscheint der Rand des Reflexes als Kante? Mit vorgeschaltetem Gauß: mehr oder weniger Kantenpixel?
 
     --{{0}}--
 Der Gradientenbetrag zeigt breite, helle Säume um jede Markierung. Canny macht daraus saubere Kantenlinien in vier Schritten. Erst glätten, dann den Gradienten mit Sobel. Das Glätten gehört zum Verfahren, die OpenCV-Funktion erledigt es aber nicht selbst; bei echten Bildern gehört deshalb ein Gaußfilter davor. Unsere erzeugte Draufsicht ist bereits weich, deshalb fehlt er hier. Dann die Non-Maximum-Suppression: Quer zur Kante behalten wir nur das Pixel mit dem größten Betrag, die Kante wird ein Pixel dünn. Zuletzt zwei Schwellen. Was über der oberen liegt, ist sicher eine Kante. Was zwischen beiden liegt, zählt nur, wenn es an einer sicheren Kante hängt. So bleiben schwache Stücke einer echten Linie erhalten, einzelne Rauschpunkte nicht. Und der Reflex? Sein Rand ist weich, die Ableitung klein, Canny findet fast nichts.
@@ -734,14 +1001,64 @@ rot = cv2.inRange(hsv, (0, 100, 100), (10, 255, 255)) | cv2.inRange(hsv, (170, 1
     {{1}}
 ************************************************************
 
-![Drei Bilder: Draufsicht mit hellem Streulicht links und Schatten rechts; die globale Otsu-Maske mit Schwelle 95, in der links der ganze Boden weiß ist; die adaptive Maske, in der alle Linien sauber erscheinen und vom Reflex nur ein Ring bleibt](images/schwelle_adaptiv.png "Streulicht links, Schatten rechts: eine Schwelle für das ganze Bild gegenüber einer Schwelle je Umgebung (erzeugte Darstellung).")
+![Drei Bilder: Draufsicht mit hellem Streulicht links und Schatten rechts; die globale Otsu-Maske mit Schwelle 95, in der im linken Drittel fast der ganze Boden weiß ist; die adaptive Maske, in der alle Linien sauber erscheinen und vom Reflex nur ein Ring bleibt](images/schwelle_adaptiv.png "Streulicht links, Schatten rechts: eine Schwelle für das ganze Bild gegenüber einer Schwelle je Umgebung (erzeugte Darstellung).")
 
-```python
-maske = cv2.adaptiveThreshold(grau, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY,
-                              25, -15)   # Fenster 25 × 25, Pixel muss 15 heller sein als sein Umfeld
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python adaptiv.py
+import cv2
+from hilfe import lade, zeige
 
-+ lokal entscheiden: adaptiver Schwellwert oder Kanten – Otsu macht links den Boden weiß
+grau = lade("szene_streulicht.png")
+T, otsu = cv2.threshold(grau, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+adaptiv = cv2.adaptiveThreshold(grau, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY,
+                                25, -15)   # Fenster 25 × 25, Pixel muss mehr als 15 über dem Fenstermittel liegen
+print("Otsu-Schwelle:", T)                 # ausprobieren: Fenster 5 statt 25, C = 0 statt -15
+
+zeige("adaptiv.png", ("Graubild", grau), (f"Otsu: T = {T:.0f}", otsu), ("adaptiv 25 / -15", adaptiv))
+```
+@opencv
+
+**Ausprobieren:** Fenster 5 statt 25 – was bleibt von breiten Flächen übrig? C = 0 statt −15 – was passiert auf dem gleichmäßigen Boden?
+
++ lokal entscheiden: adaptiver Schwellwert oder Kanten – Otsu macht im linken Drittel fast den ganzen Boden weiß
 
 ************************************************************
 
@@ -749,7 +1066,7 @@ maske = cv2.adaptiveThreshold(grau, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_
 Neben den beiden Verfahren im Detail gibt es weitere, die Sie kennen sollten, um selbst zu wählen. Eine feste Schwelle ist einfach, aber lichtempfindlich. Der adaptive Schwellwert vergleicht jedes Pixel mit seiner Umgebung. Farbe im HSV-Raum brauchen wir für Ampeln; bei weißen Linien hilft sie nur über Sättigung und Helligkeit. Und lernbasierte Verfahren kommen in VL 08. Jetzt eine Situation: links Gegenlicht auf glänzendem Boden, rechts Schatten. Welche Segmentierung nehmen Sie?
 
     --{{1}}--
-Eine globale Schwelle kann das nicht, denn der Boden links ist heller als die Linie rechts; Otsu macht links den halben Boden weiß. Helfen kann alles, was lokal entscheidet: der adaptive Schwellwert mit einem Fenster, das breiter ist als eine Linie, oder Kanten.
+Eine globale Schwelle kann das nicht, denn der Boden links ist heller als die Linie rechts; Otsu macht im linken Drittel fast den ganzen Boden weiß. Helfen kann alles, was lokal entscheidet: der adaptive Schwellwert mit einem Fenster, das breiter ist als eine Linie, oder Kanten.
 
 <details>
 <summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
@@ -772,7 +1089,7 @@ Warum liefert eine Kantensuche zwei Linien, wo im Bild nur eine weiße Fahrbahnl
 Die Ableitung schlägt an jedem Rand aus, mit entgegengesetztem Vorzeichen. Im Inneren der Linie ist sie null.
 ***
 
-Woraus besteht der Sobel-Kern $G_s$?
+Woraus besteht der Sobel-Kern $K_s$?
 
 [(X)] aus einer Differenz quer zur Kante und einer Glättung entlang der Kante
 [( )] aus zwei Glättungen
@@ -836,11 +1153,65 @@ Die Maske hat dreißig Flächen statt neun, der Rest ist Staub. Stufe fünf räu
 
 ![Drei Pixelraster: die Maske; nach dem Opening ist das Störpixel verschwunden, Linie und Quadrat haben ihre alte Form; nach dem Closing ist die Lücke in der Linie geschlossen, das Störpixel aber noch da](images/morph_raster_2.png "Opening und Closing mit 3 × 3: Erosion und Dilatation hintereinander (erzeugte Darstellung).")
 
-```python
-kern = np.ones((3, 3), np.uint8)
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
+```
+```python morphologie.py
+import numpy as np
+import cv2
+from hilfe import lade, zeige
+
+grau = lade()
+_, maske = cv2.threshold(grau, 110, 255, cv2.THRESH_BINARY)
+
+k = 3                                         # ausprobieren: 5, 7, 9
+kern = np.ones((k, k), np.uint8)
 offen = cv2.morphologyEx(maske, cv2.MORPH_OPEN, kern)    # erst erodieren, dann dilatieren
 zu    = cv2.morphologyEx(maske, cv2.MORPH_CLOSE, kern)   # erst dilatieren, dann erodieren
+
+for name, m in [("Maske", maske), ("Opening", offen), ("Closing", zu)]:
+    print(f"{name:8s} {cv2.connectedComponents(m)[0] - 1:3d} Flächen")
+zeige("morphologie.png", ("Maske", maske), (f"Opening {k}x{k}", offen), (f"Closing {k}x{k}", zu))
 ```
+@opencv
+
+**Ausprobieren:** Ab welchem k verschwinden Fahrbahnlinien? Erst schätzen, dann k = 5, 7, 9 einsetzen. Bei k = 7 – genau die Linienbreite – steigt die Zahl der Flächen: Warum?
 
 + Opening entfernt helle Flecken, in die der Kern nicht passt
 + Closing schließt dunkle Lücken, schmaler als der Kern – auch die Lücke zwischen zwei Kanten
@@ -850,9 +1221,9 @@ Das Staubkorn ist weg, die Linie nur schmaler. Dilatieren wir danach mit demselb
 
 ### Die Kerngröße wählen
 
-+ Opening: Störung < Kern ≤ Linienbreite (7 px) → hier 3 × 3
++ Opening: Störung < Kern, deutlich kleiner als die Linienbreite (7 px; schräge Linien sind in Pixeln schmaler) → hier 3 × 3
 + Closing: Kern < Lücke, die erhalten bleiben soll – Strichlücke 40 px
-+ Closing für Kanten: Abstand der beiden Kanten einer Linie (≈ 6 px) < Kern < Abstand Haltelinie–Randlinie (6 px) < Strichlücke – hier nicht beides erfüllbar
++ Closing für Kanten: Lücke zwischen den beiden Kanten einer Linie (6 px) < Kern ≤ Lücke Haltelinie–Randlinie (6 px) – gefordert 6 < k ≤ 6: unmöglich
 + die geschlossene Fläche ist 8–9 px breit statt 7 – Breitenregel daran anpassen
 
 **Frage an Sie:** Jemand flickt Lücken mit einem Closing, dessen Kern 45 Pixel hoch ist. Was passiert mit der Mittellinie?
@@ -946,31 +1317,81 @@ Stufe sechs macht aus Pixeln Dinge. Zwei Pixel gehören zusammen, wenn man über
 
 ### Label-Bild und `stats`
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
-
-<div style="flex: 1; min-width: 300px;">
+<div style="max-width: 560px;">
 
 ![Label-Bild der bereinigten Maske: neun Flächen in verschiedenen Farben mit ihren Nummern 1 bis 9 und gestrichelten Rahmen, der Hintergrund schwarz](images/label_bild.png "Label-Bild nach dem Opening: neun Komponenten (erzeugte Darstellung).")
 
 </div>
 
-<div style="flex: 1; min-width: 300px;">
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
 
-```python
-n, labels, stats, centroids = cv2.connectedComponentsWithStats(offen, connectivity=8)
-n                                  # 10: neun Komponenten + Hintergrund
-labels[150, 140]                   # 8 – das Papier
-stats[8]                           # [125 137  31  27 517]
-#                                     x   y   w   h  Fläche
-x, y = stats[8, :2]                # linke obere Ecke des Rahmens (Spalte, Zeile)
-cx, cy = centroids[8]              # Schwerpunkt (x, y) = (140.0, 150.0)
-for i in range(1, n):              # Label 0 ist der Hintergrund
-    pixel = labels == i            # Maske genau dieser Komponente
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python komponenten.py
+import numpy as np
+import cv2
+from hilfe import lade, zeige
 
-</div>
+grau = lade()
+_, maske = cv2.threshold(grau, 110, 255, cv2.THRESH_BINARY)
+offen = cv2.morphologyEx(maske, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
 
-</section>
+n, labels, stats, centroids = cv2.connectedComponentsWithStats(offen, connectivity=8)   # ausprobieren: 4
+print("Label    x    y    w    h  Fläche  Schwerpunkt (x, y)")
+for i in range(1, n):                         # Label 0 ist der Hintergrund
+    x, y, w, h, flaeche = stats[i]
+    cx, cy = centroids[i]
+    print(f"{i:5d} {x:4d} {y:4d} {w:4d} {h:4d} {flaeche:7d}  ({cx:.0f}, {cy:.0f})")
+
+print("Label bei (Zeile 150, Spalte 140):", labels[150, 140])   # das Papier
+
+farbig = cv2.applyColorMap((labels * (255 // (n - 1))).astype(np.uint8), cv2.COLORMAP_JET)
+farbig[labels == 0] = 0                       # Hintergrund schwarz
+farbig = cv2.resize(farbig, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+for i in range(1, n):                         # Label-Nummer an den Schwerpunkt schreiben
+    cx, cy = centroids[i]
+    cv2.putText(farbig, str(i), (int(2 * cx) - 6, int(2 * cy) + 6), cv2.FONT_HERSHEY_SIMPLEX,
+                0.6, (255, 255, 255), 2, cv2.LINE_AA)
+zeige("labels.png", ("Labels", farbig))
+```
+@opencv
+
+**Ausprobieren:** Mit `connectivity=4` – mehr oder weniger Flächen? Wo trennt sich etwas?
 
     --{{0}}--
 OpenCV zerlegt die Maske mit einem Aufruf: Anzahl, Label-Bild, die Tabelle stats und die Schwerpunkte. Label null ist der Hintergrund; wer die Schleife bei null beginnt, hält den Boden für eine riesige Linie. In stats stehen Rahmen und Fläche, Rahmenecke und Schwerpunkt kommen als x und y. Für eine einzelne Komponente bauen wir wieder eine Maske: labels gleich i.
@@ -1063,18 +1484,78 @@ $$
 
 + Probe Breite: $\lambda_2 \approx 4{,}1$ → $\sqrt{12 \cdot 4{,}1} \approx 7{,}0$ px ✓
 
-```python
-C = np.cov(np.vstack([spalten, zeilen]))
-ew, ev = np.linalg.eigh(C)         # Eigenwerte aufsteigend
-laenge = np.sqrt(12 * ew[1])
-breite = np.sqrt(12 * ew[0])
-ds, dz = ev[:, 1]                  # Spalte 1 = Eigenvektor zum größten Eigenwert
-winkel = np.degrees(np.arctan2(abs(ds), abs(dz)))  # abs: Vorzeichen des Eigenvektors ist beliebig
-```
-
 </div>
 
 </section>
+
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
+```
+```python hauptachse.py
+import numpy as np
+import cv2
+from hilfe import lade
+
+def hauptachse(labels, i):
+    """Länge, Breite (px) und Winkel (Grad, 0 = längs, 90 = quer) der Fläche mit Label i."""
+    zeilen, spalten = np.nonzero(labels == i)
+    C = np.cov(np.vstack([spalten, zeilen]))  # 2 × 2-Kovarianzmatrix
+    ew, ev = np.linalg.eigh(C)                # Eigenwerte aufsteigend, Eigenvektoren als Spalten von ev
+    ds, dz = ev[:, 1]                         # Spalte 1: Eigenvektor zum größten Eigenwert
+    winkel = np.degrees(np.arctan2(abs(ds), abs(dz)))   # abs: Vorzeichen beliebig, Neigungsrichtung geht verloren
+    return np.sqrt(12 * ew[1]), np.sqrt(12 * ew[0]), winkel
+
+grau = lade()
+_, maske = cv2.threshold(grau, 110, 255, cv2.THRESH_BINARY)
+offen = cv2.morphologyEx(maske, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+n, labels, stats, centroids = cv2.connectedComponentsWithStats(offen, connectivity=8)
+
+for i in [7, 8]:                              # Strich und Papier
+    zeilen, spalten = np.nonzero(labels == i)
+    diagonale = np.hypot(np.ptp(zeilen), np.ptp(spalten))
+    laenge, breite, winkel = hauptachse(labels, i)
+    print(f"Label {i}: Diagonale {diagonale:.0f} px | Länge {laenge:.0f} px, "
+          f"Breite {breite:.1f} px, Winkel {winkel:.0f}°")
+```
+@opencv
+
+**Ausprobieren:** Nach der Hörsaalaufgabe die Labels 1–9 durchrechnen und Ihre Zuordnung prüfen.
 
 ************************************************************
 
@@ -1082,10 +1563,10 @@ winkel = np.degrees(np.arctan2(abs(ds), abs(dz)))  # abs: Vorzeichen des Eigenve
 Nehmen wir die beiden Komponenten aus unserer Szene, Strich und Papier: Ihre Diagonale ist gleich, denn der Rahmen kennt nur die äußersten Pixel. Wir wollen wissen, in welche Richtung sich die Pixel erstrecken und wie weit sie quer dazu streuen.
 
     --{{1}}--
-Wir betrachten die Pixelkoordinaten als Punktwolke und fassen ihre Streuung in einer zwei mal zwei Matrix zusammen, der Kovarianzmatrix. Auf der Diagonale stehen die Varianzen, seitlich und in Fahrtrichtung. Daneben die Kovarianz: Sie ist groß, wenn mit wachsender Zeile auch die Spalte wächst oder fällt, sie misst also die Schräglage. Es ist dieselbe Kovarianz wie in den Nachrichtenfeldern aus VL 04, nur beschreibt sie hier die Form der Pixelmenge, nicht die Unsicherheit einer Messung. Die orange Ellipse zeichnet diese Streuung. Ihre lange Achse zeigt in die Richtung der größten Streuung. Mathematisch ist das der Eigenvektor zum größten Eigenwert, und der Eigenwert ist die Varianz in dieser Richtung.
+Wir betrachten die Pixelkoordinaten als Punktwolke und fassen ihre Streuung in einer zwei mal zwei Matrix zusammen, der Kovarianzmatrix. Auf der Diagonale stehen die Varianzen, seitlich und in Fahrtrichtung. Daneben die Kovarianz: Sie ist betragsmäßig groß, wenn mit wachsender Zeile auch die Spalte wächst oder fällt, sie misst also die Schräglage. Es ist dieselbe Kovarianz wie in den Nachrichtenfeldern aus VL 04, nur beschreibt sie hier die Form der Pixelmenge, nicht die Unsicherheit einer Messung. Die orange Ellipse zeichnet diese Streuung. Ihre lange Achse zeigt in die Richtung der größten Streuung. Mathematisch ist das der Eigenvektor zum größten Eigenwert, und der Eigenwert ist die Varianz in dieser Richtung.
 
     --{{2}}--
-Liegen die Pixel gleichmäßig auf einer Strecke der Länge L, ergibt das Integral L Quadrat durch zwölf. Also ist die Länge die Wurzel aus zwölfmal dem großen Eigenwert, die Breite dasselbe mit dem kleinen. Probe: Zwölf mal vier ist achtundvierzig, die Wurzel knapp sieben, genau die Linienbreite. Jetzt trennen sich die beiden: Strich vierzig mal sieben, Papier sechsundzwanzig mal zwanzig. Die Hauptachse liefert noch den Winkel zur Fahrtrichtung.
+Liegen die Pixel gleichmäßig auf einer Strecke der Länge L, ergibt das Integral L Quadrat durch zwölf. Also ist die Länge die Wurzel aus zwölfmal dem großen Eigenwert, die Breite dasselbe mit dem kleinen. Probe: Zwölf mal vier ist achtundvierzig, die Wurzel knapp sieben, genau die Linienbreite. Jetzt trennen sich die beiden: Strich vierzig mal sieben, Papier sechsundzwanzig mal zwanzig. Die Hauptachse liefert noch den Winkel zur Fahrtrichtung. Die Formel gilt für rechteckige Flächen; für einen runden Fleck wie den Reflex liefert sie etwa siebenundachtzig Prozent des Durchmessers – für das Einteilen genügt das.
 
 ### Einteilen: Aufgabe im Hörsaal
 
@@ -1164,8 +1645,7 @@ D ist zu klein, Staub. C und F sind breiter als jede Linie, Reflex und Papier. A
 ### Einteilung als Code
 
 ```python
-zeilen, spalten = np.nonzero(labels == i)
-laenge, breite, winkel = hauptachse(zeilen, spalten)     # Rechnung von der Folie „Orientierung“
+laenge, breite, winkel = hauptachse(labels, i)          # Funktion aus dem Block „Orientierung“
 if winkel >= 45:                                         # eine Regel: quer zur Fahrtrichtung
     klasse[i] = 'Querlinie'
 ```
@@ -1255,12 +1735,70 @@ flowchart LR
   style M fill:#ffa600,stroke:#b37400,color:#000
 ```
 
-```python
-striche = [i for i in klasse if klasse[i] == 'Strich']
-zeilen, spalten = np.nonzero(np.isin(labels, striche))
-a, b = np.polyfit(zeilen, spalten, 1)      # spalte = a · zeile + b  →  a = −0,105, b = 116,8
-spalte_unten = np.polyval([a, b], 199)     # Lage der Mittellinie direkt vor dem Roboter
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python gerade.py
+import numpy as np
+import cv2
+from hilfe import lade, zeige
+
+grau = lade()
+_, maske = cv2.threshold(grau, 110, 255, cv2.THRESH_BINARY)     # 110 und 3 × 3 gelten nur für diese Szene
+offen = cv2.morphologyEx(maske, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+n, labels, stats, centroids = cv2.connectedComponentsWithStats(offen, connectivity=8)
+
+striche = [3, 7]                       # von Hand gewählt – in P 3 liefert Ihre Einteilung diese Liste
+zeilen, spalten = np.nonzero(np.isin(labels, striche))
+a, b = np.polyfit(zeilen, spalten, 1)  # spalte = a · zeile + b
+print(f"spalte = {a:.3f} · zeile + {b:.1f}")
+print(f"direkt vor dem Roboter (Zeile 199): Spalte {np.polyval([a, b], 199):.1f}")
+
+dbg = cv2.cvtColor(grau, cv2.COLOR_GRAY2BGR)
+dbg[np.isin(labels, striche)] = (0, 165, 255)
+oben, unten = (int(np.polyval([a, b], 0)), 0), (int(np.polyval([a, b], 199)), 199)
+cv2.line(dbg, oben, unten, (255, 255, 255), 1)   # Punkte als (Spalte, Zeile)
+zeige("kontrollbild.png", ("Striche + Gerade", dbg))
+```
+@opencv
+
+**Ausprobieren:** Nehmen Sie das Papier (Label 8) dazu. Erst schätzen: Wie weit wandert die Gerade direkt vor dem Roboter?
 
 + kleinste Fehlerquadrate: $\sum_k \big(s_k - (a\,z_k + b)\big)^2 \to \min$
 + Querlinie: Gerade sinnlos → Schwerpunkt aus `centroids`
@@ -1279,9 +1817,9 @@ Stufe sieben macht aus Pixeln eine Linie. np.polyfit legt eine Ausgleichsgerade 
     --{{0}}--
 Fährt der Roboter geradeaus, stehen die Striche senkrecht. Zu jeder Zeile gehört eine Spalte, zu einer Spalte aber die ganze Linie, und polyfit liefert dann eine waagerechte Gerade quer durchs Bild. polyfit misst Fehler nur in der abhängigen Größe, die muss quer zur Linie liegen. In Roboterkoordinaten ist das y als Funktion von x, die Abweichung zur Seite über dem Weg nach vorn.
 
-### Ein Ausreißer kippt die Gerade
+### Ein Ausreißer verschiebt die Gerade
 
-**Frage an Sie:** Ein Stück der Randlinie (rot) wurde fälschlich als Strich eingeteilt. Wohin kippt die Gerade?
+**Frage an Sie:** Ein Stück der Randlinie (rot) wurde fälschlich als Strich eingeteilt. Wohin wandert die Gerade?
 
     {{0-1}}
 ************************************************************
@@ -1306,8 +1844,8 @@ Fährt der Roboter geradeaus, stehen die Striche senkrecht. Zu jeder Zeile gehö
 + Mittel- und Randlinie: 88 px = 22 cm auseinander
 + Versatz 26–32 px = 6,5–8 cm – ein Drittel des Wegs zur Randlinie
 + im Fit: 837 Pixel = 555 Strichpixel + 282 vom Randstück
-+ **Konsens zählen:** Pixel höchstens 4 px neben der Geraden
-  + gekippte Gerade: 0 von 837
++ **Konsens zählen:** Pixel senkrecht höchstens 4 px neben der Geraden
+  + verschobene Gerade: 0 von 837
   + Kandidat durch nur einen Strich: 548
 
 </div>
@@ -1317,10 +1855,10 @@ Fährt der Roboter geradeaus, stehen die Striche senkrecht. Zu jeder Zeile gehö
 ************************************************************
 
     --{{0}}--
-Erinnern Sie sich an die Bruchstücke der Randlinie bei schwachem Licht? Nehmen wir an, ein solches Stück ist als Strich durchgegangen. Es hat halb so viele Pixel wie beide Striche zusammen und liegt zweiundzwanzig Zentimeter weiter rechts. Wohin kippt die Gerade?
+Erinnern Sie sich an die Bruchstücke der Randlinie bei schwachem Licht? Nehmen wir an, ein solches Stück ist als Strich durchgegangen. Es hat halb so viele Pixel wie beide Striche zusammen und liegt zweiundzwanzig Zentimeter weiter rechts. Wohin wandert die Gerade?
 
     --{{1}}--
-Sie wandert sechseinhalb bis acht Zentimeter nach rechts, ein Drittel des Wegs zur Randlinie, und liegt auf keiner Linie mehr. Die Ausgleichsgerade ist ein Mittelwert, jedes Pixel zieht mit. Wie beim Sigma in VL 04 ziehen wenige weite Werte den Mittelwert, und robust wird es, wenn wir zählen statt mitteln: Wir legen eine Kandidatengerade zum Beispiel durch nur einen Strich und zählen die Pixel, die höchstens vier Pixel daneben liegen. Dieser Kandidat sammelt fünfhundertachtundvierzig Unterstützer, die gekippte Gerade keinen.
+Sie wandert sechseinhalb bis acht Zentimeter nach rechts, ein Drittel des Wegs zur Randlinie, und liegt auf keiner Linie mehr. Die Ausgleichsgerade ist ein gewichteter Mittelwert, jedes Pixel zieht mit: 282 von 837 Pixeln liegen 88 Pixel daneben, 282 durch 837 mal 88 sind knapp dreißig Pixel. Weil das Randstück fast parallel liegt, verschiebt sich die Gerade nur; läge der Ausreißer an einem Ende, würde sie sich auch drehen. Wie beim Sigma in VL 04 ziehen wenige weite Werte den Mittelwert, und robust wird es, wenn wir zählen statt mitteln: Wir legen eine Kandidatengerade zum Beispiel durch nur einen Strich und zählen die Pixel, die höchstens vier Pixel daneben liegen. Dieser Kandidat sammelt fünfhundertachtundvierzig Unterstützer, die verschobene Gerade keinen.
 
 ### Weitere Verfahren: Linienmodell
 
@@ -1354,7 +1892,7 @@ Zu jeder Zeile gehört eine Spalte, aber nicht umgekehrt. `polyfit` misst Abweic
 Ein falsch eingeteiltes Stück der Randlinie geht in die Ausgleichsgerade ein. Was passiert?
 
 [( )] fast nichts, ein Stück unter vielen fällt kaum ins Gewicht
-[(X)] die Gerade verschiebt und dreht sich deutlich zum Ausreißer hin
+[(X)] die Gerade wird deutlich zum Ausreißer hingezogen – verschoben, und gedreht, wenn er an einem Ende liegt
 [( )] `np.polyfit` erkennt den Ausreißer und ignoriert ihn
 ***
 Kleinste Quadrate mitteln: Weit entfernte Pixel ziehen sogar besonders stark, weil ihr Abstand quadriert eingeht.
@@ -1388,8 +1926,8 @@ flowchart LR
 ```
 
 + **Kontrollbild:** was der Knoten erkannt hat, als eigenes Topic
-+ **Testfälle:** normal, Licht 65 %, Streulicht + Schatten – Reflex, Haltelinie, Papier in jedem Bild
-+ **Kennzahl:** mittlerer Abstand der gefundenen Mittellinie zur wahren; Treffer, wenn unter 1 cm
++ **Testfälle:** normal, Licht 65 %, Streulicht + weicher Schatten, harter Schatten – Reflex, Haltelinie, Papier in jedem Bild
++ **Kennzahl:** seitlicher Abstand zur wahren Mittellinie, gemittelt über alle Zeilen; Treffer, wenn unter 4 px (1 cm)
 
 <!-- data-type="none" -->
 | 20 erzeugte Bilder je Fall, Fahrbahn −8° … 8° gedreht | A: Otsu + Opening | B: Canny + Closing 7 × 7 |
@@ -1406,7 +1944,7 @@ Treffer, in Klammern Median des Abstands · danach jeweils dieselben Stufen 6 un
 + harter Schatten: B findet an der Schattengrenze eine Kante; sie verschmilzt mit Haltelinie und Randlinie – die Mittellinie bleibt, die Randlinie ist weg
 + eine Kennzahl prüft nur, was sie misst – solche Verschmelzungen zeigt nur das Kontrollbild
 + echte Bilder: je Testbild 2–3 Punkte der Linie von Hand markieren → Referenz
-+ Abstand ≈ 0,1 mm an erzeugten Bildern = Genauigkeit der Rechnung **unter Idealbedingungen** – am Roboter begrenzen Kalibrierung und $H$ die Genauigkeit (VL 04)
++ Abstand ≈ 0,1 mm an erzeugten Bildern = Genauigkeit der Rechnung **unter Idealbedingungen** – am Roboter begrenzen Kalibrierung und $H$ die Genauigkeit (VL 06)
 
 ![Zwei Kontrollbilder der Szene mit Streulicht: links Variante A, der helle Boden links ist eine große rote Fläche, die rechte Randlinie im Schatten nur teilweise erkannt; rechts Variante B, beide Randlinien und die Striche erkannt, die Haltelinie aber mit der rechten Randlinie zu einem roten Fleck verschmolzen; in beiden die gefundene Gerade weiß und die wahre Mittellinie gestrichelt](images/varianten_streulicht.png "Streulicht und Schatten: Kontrollbilder beider Varianten (erzeugte Darstellung).")
 
@@ -1684,12 +2222,72 @@ $$
 K_\text{Gauß} = \frac{1}{16}\left(\begin{matrix} 1 & 2 & 1 \\ 2 & 4 & 2 \\ 1 & 2 & 1 \end{matrix}\right)
 $$
 
-```python
-box    = cv2.blur(grau, (5, 5))                     # Mittelwert
-gauss  = cv2.GaussianBlur(grau, (5, 5), sigmaX=1.0) # Mitte zählt mehr
-median = cv2.medianBlur(grau, 5)                    # Median statt Mittelwert
-bilat  = cv2.bilateralFilter(bild, d=9, sigmaColor=75, sigmaSpace=75)   # glättet, schont Kanten
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/daten/"
+
+def lade(name="szene_hell.png"):
+    """Erzeugte Draufsicht als Graubild laden: 200 Zeilen x 280 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
 ```
+```python glaetten.py
+import numpy as np
+import cv2
+from hilfe import lade, zeige
+
+grau = lade()
+rng = np.random.default_rng(0)
+rauschen = "gauss"                                         # ausprobieren: "salz"
+if rauschen == "gauss":
+    verrauscht = np.clip(grau + rng.normal(0, 25, grau.shape), 0, 255).astype(np.uint8)
+else:                                                      # 2 % der Pixel zufällig schwarz oder weiß
+    verrauscht = grau.copy()
+    p = rng.random(grau.shape)
+    verrauscht[p < 0.01] = 0
+    verrauscht[p > 0.99] = 255
+
+box    = cv2.blur(verrauscht, (5, 5))                      # Mittelwert
+gauss  = cv2.GaussianBlur(verrauscht, (5, 5), sigmaX=1.0)  # Mitte zählt mehr
+median = cv2.medianBlur(verrauscht, 5)                     # Median statt Mittelwert
+bilat  = cv2.bilateralFilter(verrauscht, d=9, sigmaColor=75, sigmaSpace=75)   # glättet, schont Kanten
+
+zeige("glaetten.png", (f"verrauscht ({rauschen})", verrauscht), ("Box 5x5", box), ("Gauss 5x5", gauss),
+      ("Median 5", median), ("bilateral", bilat))
+```
+@opencv
+
+**Ausprobieren:** `rauschen = "salz"` – welcher Filter entfernt die Punkte, welcher verschmiert sie nur?
 
 <!-- data-type="none" -->
 | Filter | gegen gaußsches Rauschen | gegen Salz und Pfeffer | Kanten |
