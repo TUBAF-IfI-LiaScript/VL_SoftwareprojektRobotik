@@ -1017,3 +1017,5 @@ Die Vorlesung spannt den Bogen von der Sensorik bis zur Navigation -- aber einig
 ---
 
 > **Ausblick:** Diese Themen bilden die Grundlage für die Projektarbeit im Sommersemester. Nutzen Sie die vorlesungsfreie Zeit, um sich in die für Ihr Projekt relevanten Bereiche einzuarbeiten -- insbesondere SLAM, Simulation und Behavior Trees werden Sie am realen Roboter brauchen.
+
+[Ergänzende Praxisübung: Navigation, Kartierung und Lokalisierung](https://botstest.com/de/roadmaps/build/navigation-mapping-localization/) – eine Karte wiederverwenden, Fahrten mit vorgegebenen Zielen auswerten und das Verhalten nach einer Blockade protokollieren.
