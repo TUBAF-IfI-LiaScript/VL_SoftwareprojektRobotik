@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.2.1
+version:  0.3.0
 language: de
 narrator: Deutsch Female
 
@@ -11,6 +11,7 @@ import:  https://github.com/liascript/CodeRunner
          https://raw.githubusercontent.com/liaTemplates/mermaid_template/master/README.md
 
 @python: @LIA.eval(`["main.py"]`, `none`, `python3 main.py`)
+@lidar: @LIA.eval(`["hilfe.py", "main.py"]`, `none`, `python3 main.py`, `*`)
 
 -->
 
@@ -442,7 +443,7 @@ $$
     --{{0}}--
 Stufe zwei macht aus einem Abstand und einem Winkel einen Punkt im Roboter. Zuerst im Frame des Sensors: x ist r mal Kosinus, y ist r mal Sinus. Für den Eintrag 430 nehmen wir achtzig Zentimeter an; das ist ein ausgedachter Wert, nicht der Laborscan. Er ergibt 0,650 und 0,467 Meter. Dann kommt tf2 aus VL 03: Der Sensor sitzt 3,2 Zentimeter hinter base_footprint und 18,2 Zentimeter hoch. Die Transformation von base_scan nach laser ist statisch und wird von den Betreuern bereitgestellt. Wir rechnen hier mit der Identität, also ohne Drehung. Dann liegt der Punkt bei 0,618 und 0,467 Metern und in der Höhe der Scanebene. Ob die Transformation am Laborroboter eine Drehung enthält, prüfen Sie selbst mit tf2_echo zwischen base_scan und laser. Wäre laser um hundertachtzig Grad um die z-Achse gedreht, läge derselbe Messwert hinten rechts statt vorn links. Ein zweiter Test ist ein Blick in RViz: Stellen Sie sich vor den Roboter und schauen Sie, auf welcher Seite Ihre Beine erscheinen.
 
-### Ein Punkt und der ganze Scan
+### Ein Punkt in Python
 
 ```python  main.py
 import numpy as np
@@ -464,18 +465,88 @@ print("base_footprint:", np.round(p_bf[:2], 3), "z = 0.182")
 ```
 @python
 
-```python
-r = np.array(msg.ranges)                     # msg: LaserScan aus Callback oder Aufnahme
-phi = msg.angle_min + np.arange(len(r)) * msg.angle_increment
-punkte_laser = np.vstack([r * np.cos(phi), r * np.sin(phi), np.ones_like(r)])   # 3 × 720
-punkte_bf = T(0, [-0.032, 0]) @ punkte_laser # Zeile 0 = x, Zeile 1 = y in base_footprint
-```
+    --{{0}}--
+Dieselbe Rechnung in Python. Die Funktion T kennen Sie aus VL 03. Für einen einzelnen Punkt rechnen wir den Winkel aus, bilden den Punkt in homogenen Koordinaten und multiplizieren mit der Transformation. Der Abstand ist hier noch angenommen.
 
-+ `inf` bleibt `inf` – aussortiert wird in Stufe 3
+### Der ganze Laborscan
+
++ jetzt mit echtem $r$: Scan 250 der Laboraufnahme
++ eingeklappter Hilfsblock: `lade_scan()` holt den Scan, `zeige()` zeichnet Punkte in `base_footprint`
+
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/07_LiDAR/daten/"
+
+def lade_scan(name="scan_labor.csv"):
+    """Laborscan /scan: r (720 Abstände in m, inf = ungültig), angle_min, angle_increment in rad."""
+    zeilen = urllib.request.urlopen(QUELLE + name).read().decode().splitlines()
+    kopf = zeilen[0].replace(",", " ").split()
+    angle_min = float(kopf[kopf.index("angle_min") + 1])
+    angle_inc = float(kopf[kopf.index("angle_increment") + 1])
+    r = np.array([float(z) for z in zeilen[1:] if z.strip()])
+    return r, angle_min, angle_inc
+
+def drehe(punkte, grad):
+    """(N, 2)-Punkte um ihren Schwerpunkt drehen, mathematisch positiv."""
+    c, s = np.cos(np.radians(grad)), np.sin(np.radians(grad))
+    m = punkte.mean(axis=0)
+    return (punkte - m) @ np.array([[c, -s], [s, c]]).T + m
+
+def zeige(name, *serien, titel=""):
+    """Punkte in base_footprint zeichnen: zeige("x.png", ("Text", x, y), ("Text", x, y, "-"), ...)"""
+    fig, ax = plt.subplots(figsize=(6.5, 6.5))
+    for s in serien:
+        text, x, y = s[:3]
+        ax.plot(x, y, s[3] if len(s) > 3 else ".", ms=3, label=text)
+    ax.plot(0, 0, "k>", ms=9, label="Roboter (base_footprint)")
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.3)
+    ax.set_xlabel("x in m (vorn)")
+    ax.set_ylabel("y in m (links)")
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
+    ax.set_title(titel)
+    fig.tight_layout()
+    fig.savefig(name, dpi=80)
+    plt.close(fig)
+```
+```python scan.py
+import numpy as np
+from hilfe import lade_scan, zeige
+
+def T(phi_deg, v):                        # aus VL 03: homogene 2D-Transformation, v = Verschiebung
+    phi = np.radians(phi_deg)
+    c, s = np.cos(phi), np.sin(phi)
+    return np.array([[c, -s, v[0]], [s, c, v[1]], [0, 0, 1]])
+
+r, angle_min, angle_inc = lade_scan()     # Laborscan: 720 Abstände, inf = kein Echo
+# im Knoten: r = np.array(msg.ranges), angle_min = msg.angle_min, angle_inc = msg.angle_increment
+phi = angle_min + np.arange(len(r)) * angle_inc
+punkte_laser = np.vstack([r * np.cos(phi), r * np.sin(phi), np.ones_like(r)])   # 3 × 720
+with np.errstate(invalid="ignore"):         # 0 · inf ergibt nan – das zeigen wir unten
+    punkte_bf = T(0, [-0.032, 0]) @ punkte_laser   # Zeile 0 = x, Zeile 1 = y in base_footprint
+
+print("Form:", punkte_bf.shape, "| r = inf:", np.isinf(r).sum(), "| danach nan in x:", np.isnan(punkte_bf[0]).sum())
+i = 430                                   # ausprobieren: 358
+print(f"Eintrag {i}: phi = {np.degrees(phi[i]):.1f}°, r = {r[i]:.3f} m"
+      f" -> x = {punkte_bf[0, i]:.3f} m, y = {punkte_bf[1, i]:.3f} m")
+
+zeige("scan.png", ("Laborscan", punkte_bf[0], punkte_bf[1]),
+      (f"Eintrag {i}", punkte_bf[0, i:i + 1], punkte_bf[1, i:i + 1], "o"))
+```
+@lidar
+
+**Ausprobieren:** Eintrag 358 statt 430 – wo liegt der Punkt? Erst vorhersagen, dann prüfen: Warum steht da `nan`?
+
++ `inf` wird hier zu `nan` ($0 \cdot \infty$), bei gedrehtem Sensor bleibt teils $\pm\infty$ – deshalb Maske auf $r$, nicht auf $x$ (Stufe 3)
 + im eigenen Knoten liefert tf2 dieselbe Transformation (`lookup_transform`)
 
     --{{0}}--
-Dieselbe Rechnung in Python. Die Funktion T kennen Sie aus VL 03. Für einen einzelnen Punkt rechnen wir den Winkel aus, bilden den Punkt in homogenen Koordinaten und multiplizieren mit der Transformation. Für den ganzen Scan braucht es keine Schleife: NumPy rechnet Winkel, Kosinus und Sinus für alle 720 Einträge auf einmal, und eine einzige Matrixmultiplikation bringt alle Punkte in den Roboter. Einträge mit inf bleiben dabei unendlich weit weg; aussortiert werden sie im nächsten Schritt. In einem eigenen Knoten würden Sie die Zahlen nicht abschreiben, sondern die Transformation bei tf2 erfragen.
+Jetzt der echte Scan aus dem Labor. Für den ganzen Scan braucht es keine Schleife: NumPy rechnet Winkel, Kosinus und Sinus für alle 720 Einträge auf einmal, und eine einzige Matrixmultiplikation bringt alle Punkte in den Roboter. Einträge mit inf werden dabei zu nan, denn null mal unendlich ist nicht definiert; bei gedrehtem Sensor kann auch unendlich übrig bleiben. Aussortiert wird deshalb im nächsten Schritt über eine Maske auf r. In einem eigenen Knoten würden Sie die Zahlen nicht abschreiben, sondern die Transformation bei tf2 erfragen.
 
 ### Bewegung und Latenz
 
@@ -617,11 +688,68 @@ flowchart LR
   style F fill:#ffa600,stroke:#b37400,color:#000
 ```
 
-```python
-ok = np.isfinite(r) & (r >= msg.range_min) & (r <= msg.range_max)   # gültiger Bereich
-x, y = punkte_bf[0], punkte_bf[1]                                   # aus Stufe 2
-roi = ok & (x > 0) & (x < x_max) & (np.abs(y) < y_halb)              # Ausschnitt; Grenzen wählen Sie
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/07_LiDAR/daten/"
+
+def lade_scan(name="scan_labor.csv"):
+    """Laborscan /scan: r (720 Abstände in m, inf = ungültig), angle_min, angle_increment in rad."""
+    zeilen = urllib.request.urlopen(QUELLE + name).read().decode().splitlines()
+    kopf = zeilen[0].replace(",", " ").split()
+    angle_min = float(kopf[kopf.index("angle_min") + 1])
+    angle_inc = float(kopf[kopf.index("angle_increment") + 1])
+    r = np.array([float(z) for z in zeilen[1:] if z.strip()])
+    return r, angle_min, angle_inc
+
+def drehe(punkte, grad):
+    """(N, 2)-Punkte um ihren Schwerpunkt drehen, mathematisch positiv."""
+    c, s = np.cos(np.radians(grad)), np.sin(np.radians(grad))
+    m = punkte.mean(axis=0)
+    return (punkte - m) @ np.array([[c, -s], [s, c]]).T + m
+
+def zeige(name, *serien, titel=""):
+    """Punkte in base_footprint zeichnen: zeige("x.png", ("Text", x, y), ("Text", x, y, "-"), ...)"""
+    fig, ax = plt.subplots(figsize=(6.5, 6.5))
+    for s in serien:
+        text, x, y = s[:3]
+        ax.plot(x, y, s[3] if len(s) > 3 else ".", ms=3, label=text)
+    ax.plot(0, 0, "k>", ms=9, label="Roboter (base_footprint)")
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.3)
+    ax.set_xlabel("x in m (vorn)")
+    ax.set_ylabel("y in m (links)")
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
+    ax.set_title(titel)
+    fig.tight_layout()
+    fig.savefig(name, dpi=80)
+    plt.close(fig)
 ```
+```python filter.py
+import numpy as np
+from hilfe import lade_scan, zeige
+
+r, angle_min, angle_inc = lade_scan()
+phi = angle_min + np.arange(len(r)) * angle_inc
+x, y = r * np.cos(phi) - 0.032, r * np.sin(phi)      # Stufe 2 kurz: laser -> base_footprint
+
+range_min, range_max = 0.15, 16.0                    # aus der Nachricht (msg.range_min, msg.range_max)
+ok = np.isfinite(r) & (r >= range_min) & (r <= range_max)   # gültiger Bereich
+x_max, y_halb = 1.0, 0.5                             # Ausschnitt 1,0 × 1,0 m; ausprobieren: 3.0 und 1.0 (3 × 2 m)
+roi = ok & (x > 0) & (x < x_max) & (np.abs(y) < y_halb)
+
+print("Einträge:", len(r), "| gültig:", ok.sum(), "| im Ausschnitt:", roi.sum())
+print("Index bleibt erhalten, z. B. die ersten Treffer im Ausschnitt:", np.nonzero(roi)[0][:5])
+
+zeige("filter.png", ("gültig", x[ok], y[ok]), (f"Ausschnitt x < {x_max} m, |y| < {y_halb} m", x[roi], y[roi], "o"))
+```
+@lidar
+
+**Ausprobieren:** `x_max = 3.0`, `y_halb = 1.0` (Ausschnitt 3 × 2 m) – was kommt hinzu, und warum nicht die Wand rechts? Erst schätzen, dann prüfen.
 
 + Maske statt Löschen: Index und Nachbarschaft bleiben erhalten
 + gültiger Bereich: auf $r$, geht schon vor Stufe 2
@@ -1022,30 +1150,89 @@ Zum Schluss bekommt jedes Teilstück eine Ausgleichsgerade über alle seine Punk
 
 ### Die Gerade durch ein Teilstück
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
-
-<div style="flex: 1; min-width: 280px;">
-
 + `np.polyfit(x, y, 1)` misst Fehler nur in $y$
 + Wand direkt vor dem Roboter: $x$ = konst. → scheitert
 + VL 05 wählte `spalte = f(zeile)` – im Scan gibt es keine feste Richtung
 + **orthogonal:** Abstand senkrecht zur Geraden minimieren
 + Lösung: Hauptachse der Punktwolke, wie „Orientierung einer Komponente“ in VL 05
 
-</div>
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
-<div style="flex: 1; min-width: 300px;">
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/07_LiDAR/daten/"
 
-```python
-m = seg.mean(axis=0)                         # seg: (N, 2) Punkte eines Teilstücks
+def lade_scan(name="scan_labor.csv"):
+    """Laborscan /scan: r (720 Abstände in m, inf = ungültig), angle_min, angle_increment in rad."""
+    zeilen = urllib.request.urlopen(QUELLE + name).read().decode().splitlines()
+    kopf = zeilen[0].replace(",", " ").split()
+    angle_min = float(kopf[kopf.index("angle_min") + 1])
+    angle_inc = float(kopf[kopf.index("angle_increment") + 1])
+    r = np.array([float(z) for z in zeilen[1:] if z.strip()])
+    return r, angle_min, angle_inc
+
+def drehe(punkte, grad):
+    """(N, 2)-Punkte um ihren Schwerpunkt drehen, mathematisch positiv."""
+    c, s = np.cos(np.radians(grad)), np.sin(np.radians(grad))
+    m = punkte.mean(axis=0)
+    return (punkte - m) @ np.array([[c, -s], [s, c]]).T + m
+
+def zeige(name, *serien, titel=""):
+    """Punkte in base_footprint zeichnen: zeige("x.png", ("Text", x, y), ("Text", x, y, "-"), ...)"""
+    fig, ax = plt.subplots(figsize=(6.5, 6.5))
+    for s in serien:
+        text, x, y = s[:3]
+        ax.plot(x, y, s[3] if len(s) > 3 else ".", ms=3, label=text)
+    ax.plot(0, 0, "k>", ms=9, label="Roboter (base_footprint)")
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.3)
+    ax.set_xlabel("x in m (vorn)")
+    ax.set_ylabel("y in m (links)")
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
+    ax.set_title(titel)
+    fig.tight_layout()
+    fig.savefig(name, dpi=80)
+    plt.close(fig)
+```
+```python gerade.py
+import numpy as np
+from hilfe import lade_scan, zeige, drehe
+
+r, angle_min, angle_inc = lade_scan()
+phi = angle_min + np.arange(len(r)) * angle_inc
+x, y = r * np.cos(phi) - 0.032, r * np.sin(phi)
+
+idx = np.arange(408, 435)                    # von Hand gewählt: Wand quer vor dem Roboter
+seg = np.c_[x[idx], y[idx]]                  # (N, 2) Punkte eines Teilstücks
+
+drehung = 0.0                                # Grad; ausprobieren: 4 (Wand genau quer zur Fahrtrichtung), 30
+seg = drehe(seg, drehung)                    # Teilstück um seine Mitte drehen (Hilfsfunktion)
+
+a, b = np.polyfit(seg[:, 0], seg[:, 1], 1)   # y = a · x + b: Fehler nur in y
+
+m = seg.mean(axis=0)                         # orthogonal: Hauptachse der Punktwolke
 ew, ev = np.linalg.eigh(np.cov((seg - m).T)) # Eigenwerte aufsteigend
 richtung = ev[:, 1]                          # Hauptachse = Richtung der Geraden
 normale = ev[:, 0]                           # Abstand eines Punkts: (p - m) @ normale
+
+d_poly = np.abs(seg[:, 1] - (a * seg[:, 0] + b)) / np.hypot(a, 1)   # senkrechter Abstand zur polyfit-Geraden
+d_orth = np.abs((seg - m) @ normale)
+print(f"polyfit:    y = {a:.2f} · x {b:+.2f}, Richtung (mod 180°) {np.degrees(np.arctan(a)) % 180:.0f}°, mittlerer Abstand {d_poly.mean() * 100:.1f} cm")
+print(f"Hauptachse: Richtung (mod 180°) {np.degrees(np.arctan2(richtung[1], richtung[0])) % 180:.0f}°, mittlerer Abstand {d_orth.mean() * 100:.1f} cm")
+t = (seg - m) @ richtung                     # Lage jedes Punkts längs der Geraden
+print(f"Länge des Teilstücks: {t.max() - t.min():.2f} m")
+
+xs = np.linspace(seg[:, 0].min() - 0.1, seg[:, 0].max() + 0.1, 2)
+zeige("gerade.png", ("Wandstück 408–434", seg[:, 0], seg[:, 1]),
+      ("polyfit", xs, a * xs + b, "-"), ("Hauptachse", m[0] + np.array([-0.6, 0.6]) * richtung[0], m[1] + np.array([-0.6, 0.6]) * richtung[1], "-"),
+      titel="Wand quer zur Fahrtrichtung, links vorn")
 ```
+@lidar
 
-</div>
-
-</section>
+**Ausprobieren:** Vorhersage: `drehung = 4` stellt die Wand genau quer zur Fahrtrichtung. Was liefert dann `polyfit`, was die Hauptachse? Erst schätzen, dann prüfen.
 
     --{{0}}--
 Welche Ausgleichsgerade? In VL 05 haben Sie np.polyfit verwendet und dabei die Spalte als Funktion der Zeile gewählt, weil die Linien immer ungefähr in Fahrtrichtung lagen. Im Scan gibt es keine solche Vorzugsrichtung. Steht eine Wand genau vor dem Roboter, ist x für alle Punkte fast gleich, und eine Funktion y von x existiert nicht. Wir messen den Abstand deshalb senkrecht zur Geraden. Die Lösung kennen Sie schon: Es ist die Hauptachse der Punktwolke, der Eigenvektor zum größten Eigenwert der Kovarianzmatrix, genau wie bei der Orientierung einer Komponente in VL 05. Der andere Eigenvektor ist die Normale; mit ihr messen Sie den Abstand jedes Punkts zur Geraden. Streng optimal ist diese Gerade nur bei gleichem Rauschen in allen Richtungen; beim LiDAR liegt das Rauschen längs des Strahls, für unsere Zwecke reicht sie trotzdem.

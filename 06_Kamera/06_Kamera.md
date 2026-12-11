@@ -2,13 +2,17 @@
 
 author:   Sebastian Zug & Claude.ai & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.3.5
+version:  0.4.0
 language: de
 narrator: Deutsch Female
 
-import:   https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/refs/heads/master/config.md
+import:   https://github.com/liascript/CodeRunner
+          https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/refs/heads/master/config.md
           https://raw.githubusercontent.com/liaTemplates/mermaid_template/master/README.md
           https://raw.githubusercontent.com/LiaTemplates/Wikimedia/0.0.2/README.md
+
+@opencv: @LIA.eval(`["hilfe.py", "main.py"]`, `none`, `python3 main.py`, `*`)
+@python: @LIA.eval(`["main.py"]`, `none`, `python3 main.py`)
 
 -->
 
@@ -220,6 +224,28 @@ Wieder in Spalte 424. Der Punkt liegt auf demselben Sehstrahl, X durch Z ist unv
 
 $u = 530 \cdot \dfrac{0{,}2}{1{,}0} + 318 = 424$ — gleicher Sehstrahl, gleiches Pixel
 
+**Ausführbar:** Code ändern, ▶ drücken – die Ausgabe erscheint darunter
+
+```python projektion.py
+import numpy as np
+
+K = np.array([[530.0,   0.0, 318.0],
+              [  0.0, 530.0, 243.0],
+              [  0.0,   0.0,   1.0]])          # Testkamera
+
+punkte = [(0.1, 0.05, 0.5),                    # X, Y, Z in m im Kamera-Frame
+          (0.2, 0.10, 1.0),                    # derselbe Sehstrahl, doppelt so weit weg
+          (0.1, 0.05, 1.0)]                    # gleiche Seitenlage, doppelt so weit weg
+                                               # ausprobieren: (0.1, 0.05, 0.15) – noch im Bild (640 × 480)?
+for P in punkte:
+    h = K @ np.array(P)                        # homogene Bildkoordinaten (λu, λv, λ) mit λ = Z
+    u, v = h[:2] / h[2]                        # durch die dritte Komponente teilen
+    print(f"P = {P} m  ->  u = {u:.1f}, v = {v:.1f}")
+```
+@python
+
+**Ausprobieren:** Liegt der Punkt $(0{,}1;\ 0{,}05;\ 0{,}15)$ m noch im Bild (640 × 480)? Erst vorhersagen, dann einsetzen.
+
 ****
 
 <details>
@@ -278,7 +304,7 @@ $$
 x_\text{n,verzerrt} = x_n \,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6), \qquad r^2 = x_n^2 + y_n^2 \quad \text{(ebenso } y_n\text{)}
 $$
 
-+ Testkamera ($k_1 = -0{,}28$, $k_2 = 0{,}09$), Ecke des Rohbilds: unverzerrt $r^2 \approx 0{,}83$ → Faktor $\approx 0{,}83$ (−17 %, ≈ 80 px)
++ Testkamera ($k_1 = -0{,}28$, $k_2 = 0{,}09$), Ecke des Rohbilds: unverzerrt $r^2 \approx 0{,}83$ → Faktor $1 - 0{,}28 \cdot 0{,}828 + 0{,}09 \cdot 0{,}686 \approx 0{,}83$ (−17 %, ≈ 80 px)
 + Bildmitte: $r \approx 0$ → Faktor 1
 + tangential ($p_1, p_2$): Linse und Sensor nicht genau parallel
 
@@ -305,6 +331,33 @@ Der Faktor $1 + k_1 r^2 + \dots$ ist in der Mitte fast 1. Deshalb prüfen Sie ei
 ***
 
 </details>
+
+### Verzeichnung nachrechnen
+
+    --{{0}}--
+Zum Nachrechnen im Selbststudium. Der Code geht rückwärts wie beim Entzerren: Er sucht zu einem Pixel des Rohbilds den unverzerrten Punkt und wertet dort den radialen Faktor aus. Die Zahlen sind dieselben wie auf der Folie davor.
+
+```python verzeichnung.py
+import numpy as np
+import cv2
+
+K = np.array([[530.0, 0, 318.0], [0, 530.0, 243.0], [0, 0, 1]])   # Testkamera
+D = np.array([-0.28, 0.09, 0.0005, -0.0004, 0.0])                # k1, k2, p1, p2, k3; ausprobieren: k2 = 0.0 (rechts mittig)
+k1, k2 = D[0], D[1]
+
+for name, (u, v) in {"Ecke oben links": (0, 0), "rechts mittig": (639, 243),
+                     "unten mittig": (318, 479), "Bildmitte": (318, 243)}.items():
+    # rückwärts wie beim Entzerren: vom Rohbild-Pixel zum idealen (unverzerrten) Punkt, normiert
+    x, y = cv2.undistortPoints(np.array([[[u, v]]], np.float64), K, D)[0, 0]
+    r2 = x**2 + y**2                                   # r = Radius des unverzerrten Punkts
+    faktor = 1 + k1 * r2 + k2 * r2**2                  # radialer Anteil
+    u_ideal, v_ideal = K[0, 0] * x + K[0, 2], K[1, 1] * y + K[1, 2]
+    versatz = np.hypot(u_ideal - u, v_ideal - v)
+    print(f"{name:16s} Faktor {faktor:.3f}  Versatz {versatz:5.1f} px")
+```
+@python
+
+**Ausprobieren:** Mit $k_2 = 0$ – wird der Faktor *rechts mittig* größer oder kleiner? Erst schätzen, dann prüfen. Warum taugt die Zeile für die Ecke dann nicht mehr? (Tipp: $r\,(1 + k_1 r^2)$ hat ein Maximum.)
 
 ## Kamerakalibrierung
 
@@ -406,7 +459,7 @@ $k_1 = -0{,}28 < 0$: tonnenförmig, typisch für Weitwinkel-Objektive. Die `proj
 ## Bilder entzerren
 
     --{{0}}--
-Jetzt wollen wir mit K und D ein ganzes Bild gerade rücken. Der Trick ist, rückwärts zu denken: Für jedes Pixel des geraden Zielbilds fragen wir, wo es im verzerrten Rohbild liegt, und holen den Grauwert von dort. Diese Frage hängt nur von K und D ab, nicht vom Bildinhalt. Also berechnen wir die Antwort einmal und schlagen sie dann für jedes Bild nur noch nach. Rückwärts ist es auch einfacher als vorwärts: Vorwärts müssten wir die Verzeichnung umkehren, und dafür gibt es keine Formel, nur eine iterative Näherung. Rückwärts wenden wir die Formel einfach an, und jedes Zielpixel bekommt genau einen Wert. Die Tabelle spart Zeit: cv2.undistort rechnet die Zuordnung bei jedem Bild neu und braucht etwa doppelt so lange. Die Laborkamera liefert etwa zwanzig Bilder pro Sekunde, gemessen 20,5; der ganzen Kette bleiben also knapp fünfzig Millisekunden je Bild.
+Jetzt wollen wir mit K und D ein ganzes Bild gerade rücken. Der Trick ist, rückwärts zu denken: Für jedes Pixel des geraden Zielbilds fragen wir, wo es im verzerrten Rohbild liegt, und holen den Grauwert von dort. Diese Frage hängt nur von K und D ab, nicht vom Bildinhalt. Also berechnen wir die Antwort einmal und schlagen sie dann für jedes Bild nur noch nach. Rückwärts ist es auch einfacher als vorwärts: Vorwärts müssten wir die Verzeichnung umkehren, und dafür gibt es keine Formel, nur eine iterative Näherung. Rückwärts wenden wir die Formel einfach an, und jedes Zielpixel bekommt genau einen Wert. Die Tabelle spart Zeit: cv2.undistort rechnet die Zuordnung bei jedem Bild neu und braucht deutlich länger, je nach Rechner zwei- bis sechsmal so lange. Die Laborkamera liefert etwa zwanzig Bilder pro Sekunde, gemessen 20,5; der ganzen Kette bleiben also knapp fünfzig Millisekunden je Bild.
 
 **Rückwärts denken:** je Zielpixel $(u, v)$ die Stelle $(u', v')$ im Rohbild bestimmen, Grauwert interpolieren
 
@@ -419,15 +472,77 @@ flowchart LR
 
 Zuordnung hängt **nur von $K$ und $D$** ab → einmal als Tabelle berechnen:
 
-```python
++ eingeklappter Hilfsblock: `lade()` holt ein erzeugtes Rohbild der Testkamera, `zeige()` setzt Bilder mit Titel nebeneinander
+
+```python -hilfe.py
+import urllib.request
+import numpy as np
 import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/06_Kamera/daten/"
+
+def lade(name="fahrbahn_roh.png"):
+    """Erzeugtes Kamerabild als Graubild laden: 480 Zeilen x 640 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
+```
+```python entzerren.py
+import time
+import numpy as np
+import cv2
+from hilfe import lade, zeige
+
+roh = lade("fahrbahn_roh.png")
+K = np.array([[528.87, 0, 317.57], [0, 528.85, 243.49], [0, 0, 1]])   # aus ost.yaml
+D = np.array([-0.2787, 0.0867, 0.0007, -0.0003, 0.0])
 
 # einmal beim Start: zwei Tabellen, welche Rohbild-Stelle zu welchem Zielpixel gehört
 tab1, tab2 = cv2.initUndistortRectifyMap(K, D, None, K, (640, 480), cv2.CV_16SC2)
 
-# für jedes Kamerabild: nur noch nachschlagen und interpolieren
-entzerrt = cv2.remap(rohbild, tab1, tab2, cv2.INTER_LINEAR)
+t0 = time.perf_counter()
+for _ in range(50):
+    entzerrt = cv2.remap(roh, tab1, tab2, cv2.INTER_LINEAR)    # nur nachschlagen; ausprobieren: cv2.INTER_NEAREST
+t1 = time.perf_counter()
+for _ in range(50):
+    vergleich = cv2.undistort(roh, K, D)                       # rechnet jedes Mal neu
+t2 = time.perf_counter()
+print(f"remap:     {(t1 - t0) / 50 * 1000:.2f} ms je Bild")
+print(f"undistort: {(t2 - t1) / 50 * 1000:.2f} ms je Bild   (Rechner des Servers, nicht der Roboter)")
+
+ausschnitt = entzerrt[300:360, 40:120]                         # Kante der linken Randlinie
+ausschnitt = cv2.resize(ausschnitt, None, fx=4, fy=4, interpolation=cv2.INTER_NEAREST)   # nur zum Ansehen vergrößert
+zeige("entzerren.png", ("Rohbild", roh), ("entzerrt: Randlinie gerade", entzerrt), ("Ausschnitt, 4-fach", ausschnitt))
 ```
+@opencv
+
+**Ausprobieren:** Erst vermuten: Wird die Kante im Ausschnitt mit `cv2.INTER_NEAREST` glatter oder treppiger – und wird `remap` schneller? Dann prüfen.
 
 + `remap` mit Tabellen: ≈ 1,3 ms je Bild · `cv2.undistort` (rechnet jedes Mal neu): ≈ 2,5 ms (640 × 480, Laborrechner)
 + Laborkamera ≈ 20 Hz (gemessen 20,5 Hz) → ≈ 49 ms je Bild für die **ganze** Kette
@@ -457,7 +572,7 @@ Das ganze Bild zu entzerren ist der gründlichste Weg, aber nicht der einzige. E
 | ganzes Bild: Tabellen + `remap` (heute im Detail) | jedes Pixel korrigiert, gerade Linien bleiben gerade | ≈ 1,3 ms je Bild; am Rand geht Bildinhalt verloren oder bleibt leer | Standard, Kontrollbild |
 | nur Punkte entzerren: `cv2.undistortPoints` | nur wenige Punkte → fast keine Rechenzeit | Stufen 4–7 sehen gekrümmte Linien; ohne `P=K` normierte statt Pixel-Koordinaten | Kette liefert wenige Punkte, Rechenzeit knapp |
 | Fischaugenmodell: `cv2.fisheye` | passt bei sehr großem Bildwinkel, wo `plumb_bob` am Rand versagt | eigene Funktionen und Koeffizienten, Kalibrierung empfindlicher | Fischaugen- und starke Weitwinkelobjektive |
-| gar nicht entzerren | keine Rechenzeit | Boden vor dem Roboter liegt unten im Bild: unten mittig schon ≈ 6 % (≈ 15 px), Ecken ≈ 17 % (≈ 80 px); ohne Kalibrierung Fehler nur grob abschätzbar | nur wenn der ausgewertete Bereich wirklich nahe der Bildmitte liegt |
+| gar nicht entzerren | keine Rechenzeit | Boden vor dem Roboter liegt unten im Bild: unten mittig schon ≈ 6 % (≈ 14 px), Ecken ≈ 17 % (≈ 80 px); ohne Kalibrierung Fehler nur grob abschätzbar | nur wenn der ausgewertete Bereich wirklich nahe der Bildmitte liegt |
 
 ## Homographie: vom Bild auf den Boden
 
@@ -543,7 +658,7 @@ $$
 $$
 
 + oben = **weit vor** dem Roboter, links = **links** vom Roboter
-+ unter 0,12 m kein Boden im Bild (Blick über die Radachse)
++ Boden erst ab ≈ 0,15 m im Bild (Blick über die Radachse) – die Zeilen darunter sind ungültig (Maske)
 
 ![Links ein Schachbrett flach auf dem Boden im entzerrten Bild, rechts dasselbe Brett in der Draufsicht als Rechteck mit quadratischen Feldern auf einem 10-cm-Raster](./images/brett_boden_draufsicht.png "Das Schachbrett auf dem Boden: im entzerrten Bild perspektivisch verzerrt, in der Draufsicht maßstäblich. Rote Linie: Mittelachse des Roboters. Aus den 48 Ecken lässt sich die Homographie bestimmen.")
 
@@ -598,14 +713,93 @@ $$
 import cv2
 
 # ecken_bild: (N, 2) Pixel im ENTZERRTEN Bild, ecken_ziel: (N, 2) zugehörige (Spalte, Zeile) der Draufsicht
-H, _ = cv2.findHomography(ecken_bild, ecken_ziel)
+H_code, _ = cv2.findHomography(ecken_bild, ecken_ziel)   # = S · H⁻¹
 
 # einen einzelnen Punkt umrechnen …
-punkt_ziel = cv2.perspectiveTransform(punkt_bild.reshape(-1, 1, 2), H)
+punkt_ziel = cv2.perspectiveTransform(punkt_bild.reshape(-1, 1, 2), H_code)
 
 # … oder ein ganzes Bild: Größe als (Breite, Höhe) = (280, 200)
-draufsicht = cv2.warpPerspective(entzerrt, H, (280, 200))
+draufsicht = cv2.warpPerspective(entzerrt, H_code, (280, 200))
 ```
+
+### Homographie nachrechnen
+
+    --{{0}}--
+Zum Nachrechnen im Selbststudium. Vier Bodenpunkte mit bekannter Lage reichen für die Homographie; hier sind sie vorgegeben, im Praktikum kommen sie vom Schachbrett, wie die nächste Folie zeigt. Der Code rechnet drei Bildpunkte in Meter um und erzeugt die Draufsicht samt Maske.
+
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import cv2
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/06_Kamera/daten/"
+
+def lade(name="fahrbahn_roh.png"):
+    """Erzeugtes Kamerabild als Graubild laden: 480 Zeilen x 640 Spalten, uint8."""
+    roh = urllib.request.urlopen(QUELLE + name).read()
+    return cv2.imdecode(np.frombuffer(roh, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+def zeige(name, *kacheln):
+    """Bilder mit Titel als eine PNG-Datei speichern, höchstens drei je Reihe:
+    zeige("x.png", ("Titel", bild), ("Titel 2", bild2), ...)"""
+    teile = []
+    for titel, b in kacheln:
+        b = np.asarray(b)
+        if b.dtype != np.uint8:                               # z. B. float, bool, int32
+            b = b.astype(np.float64)
+            b = (255 * (b - b.min()) / max(b.max() - b.min(), 1e-9)).astype(np.uint8)
+        if b.ndim == 2:
+            b = cv2.cvtColor(b, cv2.COLOR_GRAY2BGR)
+        if b.shape[1] <= 300:                                 # kleine Bilder vergrößern
+            b = cv2.resize(b, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        kopf = np.full((26, b.shape[1], 3), 255, np.uint8)
+        text = titel.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"}))
+        cv2.putText(kopf, text, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
+        teile.append(np.vstack([kopf, b]))
+    reihen = []
+    for i in range(0, len(teile), 3):
+        reihe = teile[i:i + 3]
+        h = max(t.shape[0] for t in reihe)
+        reihe = [cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for t in reihe]
+        reihen.append(np.hstack(reihe))
+    w = max(r.shape[1] for r in reihen)
+    reihen = [cv2.copyMakeBorder(r, 0, 8, 0, w - r.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for r in reihen]
+    cv2.imwrite(name, np.vstack(reihen))
+```
+```python homographie.py
+import numpy as np
+import cv2
+from hilfe import lade, zeige
+
+roh = lade("fahrbahn_roh.png")
+K = np.array([[528.87, 0, 317.57], [0, 528.85, 243.49], [0, 0, 1]])   # aus ost.yaml
+D = np.array([-0.2787, 0.0867, 0.0007, -0.0003, 0.0])
+entzerrt = cv2.undistort(roh, K, D)                     # kurz; im Knoten: Tabellen + remap (vorige Folie)
+
+# vier Bodenpunkte als Beispiel (z. B. Klebemarken; im Praktikum die Brettecken, nächste Folie):
+# im ENTZERRTEN Bild (Spalte, Zeile) und auf dem Boden (x, y) in m
+ecken_bild = np.array([[71.1, 354.1], [565.0, 354.1], [444.4, 118.6], [191.6, 118.7]], np.float32)
+boden = np.array([[0.20, 0.10], [0.20, -0.10], [0.45, -0.10], [0.45, 0.10]])
+# ausprobieren: ecken_bild[2, 0] += 3   (eine ferne Ecke um 3 px verschieben)
+
+s, x_max, y_max = 400, 0.62, 0.35                       # gemeinsames Draufsicht-Format
+ecken_ziel = np.c_[(y_max - boden[:, 1]) * s, (x_max - boden[:, 0]) * s].astype(np.float32)
+
+H_code, _ = cv2.findHomography(ecken_bild, ecken_ziel)  # Bildpixel -> Draufsicht-Pixel, also S · H⁻¹
+print(np.round(H_code / H_code[2, 2], 4))
+
+for name, (u, v) in {"nah": (320, 300), "fern": (320, 60), "außerhalb": (600, 100)}.items():
+    spalte, zeile = cv2.perspectiveTransform(np.array([[[u, v]]], np.float32), H_code)[0, 0]
+    print(f"{name:10s} Pixel ({u}, {v}) -> Spalte {spalte:6.1f}, Zeile {zeile:6.1f}"
+          f" -> x = {(x_max - zeile / s) * 1000:5.0f} mm, y = {(y_max - spalte / s) * 1000:5.0f} mm")
+
+draufsicht = cv2.warpPerspective(entzerrt, H_code, (280, 200))                          # (Breite, Höhe)
+gueltig = cv2.warpPerspective(np.full(entzerrt.shape, 255, np.uint8), H_code, (280, 200))  # > 0 = Bilddaten, Rand interpoliert
+zeige("draufsicht.png", ("Draufsicht", draufsicht), ("gueltig: hier gibt es Bilddaten", gueltig))
+```
+@opencv
+
+**Ausprobieren:** Vorhersage: Wirkt ein Fehler von 3 px in einer fernen Ecke nah oder fern stärker? Dann `ecken_bild[2, 0] += 3` einsetzen und die drei Punkte vergleichen.
 
 ### Die Ecken des Bretts: Reihenfolge und Bodenlage
 
@@ -647,7 +841,7 @@ Die Draufsicht ist nur so gut wie die Annahme dahinter: Alles liegt auf einer Eb
 | 2,5 mm je Draufsicht-Pixel sind **überall** echt aufgelöst | fern stammt ein Draufsicht-Pixel aus Bruchteilen eines Kamerapixels → Auflösung ist nicht Genauigkeit (VL 04) |
 
 ```python
-gueltig = cv2.warpPerspective(np.full(entzerrt.shape[:2], 255, np.uint8), H, (280, 200))  # 255 = Bilddaten
+gueltig = cv2.warpPerspective(np.full(entzerrt.shape[:2], 255, np.uint8), H_code, (280, 200))  # > 0 = Bilddaten
 ```
 
 **Frage an Sie:** Warum erscheint ein Verkehrsschild in der Draufsicht verzerrt, die Fahrbahnlinie daneben aber nicht?
@@ -765,7 +959,7 @@ $$
 ### Weitere Verfahren für die Lage in der Spur
 
     --{{0}}--
-Ein einziger Vorausschau-Wert vermischt Versatz und Blickrichtung. Mit den Zahlen aus VL 05 wird das deutlich. Die Steigung liefert den Winkel: Tangens psi ist minus a, also rund sechs Grad nach links. Der Achsabschnitt der Spurmitte an der Radachse ergibt einen Versatz von 1,3 Zentimetern nach rechts. Der Roboter steht also rechts der Spurmitte und schaut nach links, und die Vorausschau meldet trotzdem 1,8 Zentimeter links. Für die Spurmitte selbst gibt es zwei Wege. Die Mitte zwischen Mittel- und Randlinie braucht beide Linien, hängt aber nicht an der Spurbreite. Eine Linie plus halbe Spurbreite kommt mit einer Linie aus, setzt aber die Breite voraus. Fehlt eine Linie, rechnet man mit der anderen und der halben Breite weiter. Mehrere Vorausschau-Punkte schließlich zeigen eine Kurve früher an, die fernen sind aber ungenauer.
+Ein einziger Vorausschau-Wert vermischt Versatz und Blickrichtung. Mit den Zahlen aus VL 05 wird das deutlich. Die Steigung liefert den Winkel: Tangens psi ist minus a, also rund sechs Grad nach links. Der Achsabschnitt der Spurmitte an der Radachse ergibt einen Versatz von 1,3 Zentimetern nach rechts. Der Roboter steht also rechts der Spurmitte und schaut nach links, und die Vorausschau meldet trotzdem eine Abweichung von plus 1,8 Zentimetern. Für die Spurmitte selbst gibt es zwei Wege. Die Mitte zwischen Mittel- und Randlinie braucht beide Linien, hängt aber nicht an der Spurbreite. Eine Linie plus halbe Spurbreite kommt mit einer Linie aus, setzt aber die Breite voraus. Fehlt eine Linie, rechnet man mit der anderen und der halben Breite weiter. Mehrere Vorausschau-Punkte schließlich zeigen eine Kurve früher an, die fernen sind aber ungenauer.
 
 $$
 y_\text{Mitte}(x) = -\frac{\Delta y}{\cos\psi} - x \tan\psi, \qquad \text{aus } \text{spalte} = a \cdot \text{zeile} + b:\ \tan\psi = -a
@@ -783,6 +977,35 @@ $$
 | Spurmitte = eine Linie + halbe Spurbreite (0,11 m) | **eine** Linie genügt | hängt an der bekannten Spurbreite | Rückfall, wenn eine Linie fehlt (Strichlücke, Reflex, Kurve) |
 
 **Entwurfsentscheidung:** welche Randlinie zur eigenen Spur gehört — und was gilt, wenn eine Linie fehlt
+
+### Lage nachrechnen
+
+    --{{0}}--
+Zum Nachrechnen im Selbststudium: dieselbe Rechnung wie auf den beiden Folien davor. Die Spurmitte ist hier die Mittellinie plus eine halbe Spurbreite; das ist nur eine der Varianten aus der Tabelle, die Wahl treffen Sie in Ihrem Team.
+
+```python lage.py
+import numpy as np
+
+a, b = -0.105, 116.8                  # Mittellinie aus VL 05: spalte = a · zeile + b
+s, x_max, y_max = 400, 0.62, 0.35     # Draufsicht-Format
+L = 0.30                              # Vorausschau in m; ausprobieren: 0.20, 0.45
+
+zeile = (x_max - L) * s                           # Zeile der Vorausschau (128)
+spalte_mitte = a * zeile + b                      # Modell auswerten, nicht die Pixel der Zeile
+spalte_spur = spalte_mitte + 0.11 * s             # Spurmitte hier: Mittellinie + halbe Spurbreite (0,11 m)
+                                                  # – nur eine Variante, Ihre Entscheidung (Tabelle unten)
+abweichung = -(y_max - spalte_spur / s)           # Abweichung(L) = -y_Mitte(L); y links positiv
+
+psi = np.arctan(-a)                               # Winkel zwischen Roboter und Spur
+dy = (abweichung - L * np.tan(psi)) * np.cos(psi) # seitlicher Versatz des Roboters selbst
+
+print(f"Zeile {zeile:.0f}: Mittellinie in Spalte {spalte_mitte:.1f}, Spurmitte in Spalte {spalte_spur:.1f}")
+print(f"Abweichung({L:.2f} m) = {abweichung * 100:+.1f} cm")
+print(f"psi = {np.degrees(psi):.1f}°, Versatz Δy = {dy * 100:+.1f} cm")
+```
+@python
+
+**Ausprobieren:** Vorausschau $L = 0{,}20$ und $0{,}45$ m – wird die Abweichung größer oder kleiner, und was passiert mit $\Delta y$? Erst vorhersagen, dann prüfen.
 
 ## Baukasten: Ihre eigene Kette
 
