@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.5.1
+version:  0.5.4
 language: de
 narrator: Deutsch Female
 
@@ -24,7 +24,7 @@ import:  https://github.com/liascript/CodeRunner
 | **Veranstaltung:**   | @config.lecture                                                                                                       |
 | **Semester**         | @config.semester                                                                                                      |
 | **Hochschule:**      | `Technische Universität Freiberg`                                                                                     |
-| **Inhalte:**         | `Grundschema der Sensorverarbeitung, Kamera-Pipeline, fünf Fragen an den Kameratreiber, Bild als Matrix, Schwellwert, Kanten, Morphologie, Zusammenhangskomponenten, Formmerkmale, Ausgleichsgerade, Varianten vergleichen` |
+| **Inhalte:**         | `Grundschema der Sensorverarbeitung, Kamera-Pipeline, fünf Fragen an den Kameratreiber, Bild als Matrix, Schwellwert, Kanten, Morphologie, Zusammenhangskomponenten, Formmerkmale, Ausgleichsgerade, die eigene Kette testen` |
 | **Link auf GitHub:** | https://github.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/blob/master/05_Bildverarbeitung/05_Bildverarbeitung.md |
 | **Autoren**          | @author                                                                                                               |
 
@@ -110,7 +110,7 @@ flowchart LR
 + eine Stufe darf leer bleiben – wenn Sie das bewusst entscheiden
 
     --{{0}}--
-Bevor wir zur Kamera kommen, ein Schritt zurück. Was wir mit der Odometrie gemacht haben, war schon eine Verarbeitungskette: Der Treiber misst Radwinkel, mit Radradius und Spurweite wird daraus eine Geschwindigkeit im Frame des Roboters, die Integration fasst sie zur Pose zusammen, und heraus kommt odom. Dasselbe Grundschema hat jeder Sensor, den wir behandeln: messen, korrigieren, in Einheit und Frame des Roboters bringen, filtern, zu einem Modell zusammenfassen und daraus eine Größe ableiten, mit der der Roboter etwas anfangen kann. Quer dazu steht das Prüfen. Die Kamera unterteilt diese Stufen heute und morgen feiner, der LiDAR in VL 07 ebenso. Die Tabelle ist Ihre Landkarte für die nächsten drei Vorlesungen.
+Bevor wir zur Kamera kommen, ein Schritt zurück. Was wir mit der Odometrie gemacht haben, war schon eine Verarbeitungskette: Der Treiber misst Radwinkel, mit Radradius und Spurweite wird daraus eine Geschwindigkeit im Frame des Roboters, die Integration fasst sie zur Pose zusammen, und heraus kommt odom. Dasselbe Grundschema hat jeder Sensor, den wir behandeln: messen, korrigieren, in Einheit und Frame des Roboters bringen, filtern, zu einem Modell zusammenfassen und daraus eine Größe ableiten, mit der der Roboter etwas anfangen kann. Quer dazu steht das Prüfen. Die Kamera unterteilt diese Stufen hier und in VL 06 feiner, der LiDAR in VL 07 ebenso. Die Tabelle ist Ihre Landkarte für die nächsten drei Vorlesungen.
 
     --{{1}}--
 Zwei Unterschiede sollten Sie im Kopf behalten. Bei Encoder und IMU fasst Stufe fünf Werte über die Zeit zusammen, und zwar durch Aufsummieren von Schritten, also Integration. Darum wachsen dort Fehler, das war die Drift. Mitteln über die Zeit wäre etwas anderes, das macht Rauschen kleiner, wie in VL 04. Bei Kamera und LiDAR fasst Stufe fünf die Pixel oder Punkte eines einzigen Bilds oder Scans zusammen. Ein Fehler bleibt dann in diesem Bild und wächst nicht weiter. Und manche Stufen sind fast leer: Den Radwinkel filtert beim Encoder niemand. Das ist in Ordnung, solange es eine Entscheidung ist und kein Versehen.
@@ -123,7 +123,7 @@ Zwei Unterschiede sollten Sie im Kopf behalten. Bei Encoder und IMU fasst Stufe 
 
 <div style="flex: 1; min-width: 280px;">
 
-![Kamerabild schräg nach vorn auf eine Fahrbahn: rechte Randlinie zum Bildrand hin gebogen, gestrichelte Mittellinie, deren Striche nach oben kleiner werden, quer eine Haltelinie, ein Lichtreflex, ein großes Papierschnipsel unten und Staubkörner](images/szene_roh.png "Was die Kamera liefert: Rohbild, 480 Zeilen × 640 Spalten (erzeugt, Kamera wie in VL 06, P 2 und P 3).")
+![Kamerabild schräg nach vorn auf eine Fahrbahn: rechte Randlinie zum Bildrand hin gebogen, gestrichelte Mittellinie, deren Striche nach oben kleiner werden, quer eine Haltelinie, ein Lichtreflex, ein großes Papierschnipsel unten und Staubkörner](images/szene_roh.png "Was die Kamera liefert: Rohbild, 480 Zeilen × 640 Spalten (erzeugt, Kamera wie in VL 06 und im Praktikum).")
 
 </div>
 
@@ -151,12 +151,12 @@ Ihr TurtleBot schaut schräg nach vorn auf die Fahrbahn. Links sehen Sie, was se
 ************************************************************
 
     --{{1}}--
-Im Rohbild ist das schwerer, als es aussieht. Die Linse biegt gerade Linien, am Bildrand am stärksten: Die rechte Randlinie ist in Wirklichkeit gerade. Die Perspektive macht alles, was weiter weg liegt, schmaler und kürzer. Ein Strich der Mittellinie ist unten im Bild viel größer als oben, und das Papierschnipsel wirkt länger als ein Strich, obwohl es in Wirklichkeit kürzer ist. In Fahrtrichtung schrumpfen Längen sogar schneller als Breiten. Jede Breite oder Länge in Pixeln hinge also von der Lage im Bild ab. Rechts sehen Sie dieselbe Szene von oben: Die Linien sind gerade, parallel und überall gleich breit. Daran rechnen wir heute. Diese Draufsicht ist allerdings idealisiert. Nah am Roboter sieht die echte Kamera nur einen schmalen Streifen, direkt vor den Rädern womöglich gar nichts; die Ecken bleiben dort schwarz. Das sehen Sie morgen.
+Im Rohbild ist das schwerer, als es aussieht. Die Linse biegt gerade Linien, am Bildrand am stärksten: Die rechte Randlinie ist in Wirklichkeit gerade. Die Perspektive macht alles, was weiter weg liegt, schmaler und kürzer. Ein Strich der Mittellinie ist unten im Bild viel größer als oben, und das Papierschnipsel wirkt länger als ein Strich, obwohl es in Wirklichkeit kürzer ist. In Fahrtrichtung schrumpfen Längen sogar schneller als Breiten. Jede Breite oder Länge in Pixeln hinge also von der Lage im Bild ab. Rechts sehen Sie dieselbe Szene von oben: Die Linien sind gerade, parallel und überall gleich breit. Daran rechnen wir heute. Diese Draufsicht ist allerdings idealisiert. Nah am Roboter sieht die echte Kamera nur einen schmalen Streifen, direkt vor den Rädern womöglich gar nichts; die Ecken bleiben dort schwarz. Das sehen Sie in VL 06.
 
     {{2}}
 ************************************************************
 
-**Die Kamera-Pipeline** – heute 1, 4–7 und Prüfen (orange), 2, 3 und 8 morgen in VL 06 (blau)
+**Die Kamera-Pipeline** – heute 1, 4–7 und Prüfen (orange), 2, 3 und 8 in VL 06 (blau)
 
 ```mermaid @mermaid
 flowchart LR
@@ -189,7 +189,7 @@ flowchart LR
   style L fill:#cde7ee,stroke:#00718A,color:#000
 ```
 
-+ 2 + 3 machen aus dem Rohbild die Draufsicht – morgen in VL 06
++ 2 + 3 machen aus dem Rohbild die Draufsicht – in VL 06
 + bis Stufe 7 in Pixeln der Draufsicht; Stufe 8 rechnet in Meter um – nur mit Maßstab und Lage des Roboters im Bild, die 2 + 3 aus $K$, $D$, $H$ festlegen
 + das Grundschema, feiner unterteilt: 1 ≙ Messen, 2 + 3 ≙ Korrigieren und Frame (Einheit noch Pixel), 4 + 5 ≙ Filtern, 6 + 7 ≙ Modell, 8 ≙ Größe für den Roboter
 + je Stufe mehrere Verfahren – einige heute im Detail, andere mit Stärken und Schwächen
@@ -224,6 +224,15 @@ flowchart LR
   style A fill:#ffa600,stroke:#b37400,color:#000
 ```
 
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 1:** Bilder, deren Takt, Alter und Format wir kennen
+
++ Eingang: Kamera → Ausgang: Bild als NumPy-Array mit `header` (Zeit, Frame)
++ gut, wenn: die fünf Fragen beantwortet sind
+
+</div>
+
 <!-- data-type="none" -->
 | Frage (VL 04) | Laborkamera: `/camera/image_compressed` | woher |
 | :------------ | :-------------------------------------- | :---- |
@@ -234,13 +243,13 @@ flowchart LR
 | Wie unsicher? | kein Unsicherheitsfeld im Bild; `/camera/camera_info` leer ($K = 0$) | `ros2 topic echo --once` |
 
 + roh $640 \cdot 480 \cdot 3\,\text{B} \cdot 20\,\text{Hz} \approx 147\,\text{Mbit/s}$ – als JPEG ≈ 16 Mbit/s
-+ `cv_bridge` dekodiert zum bekannten Array; Ergebnisse übernehmen `msg.header` – den Knoten bauen Sie in Ü 4
++ `cv_bridge` dekodiert zum bekannten Array; Ergebnisse übernehmen `msg.header` – den Knoten bauen Sie in der Übung
 
     --{{0}}--
-Die Odometrie war eine Schätzung, die als Messung aussah. Bevor wir Pixel verarbeiten, stellen wir der Kamera dieselben fünf Fragen wie in VL 04 jedem Treiber. Die Laborkamera liefert etwa zwanzig Bilder pro Sekunde als JPEG, roh wären es knapp hundertfünfzig Megabit pro Sekunde, komprimiert etwa ein Neuntel. Die Zeitstempel liegen in einem Raster von dreiunddreißig Millisekunden, und einige laufen sogar rückwärts. Beim Empfang ist ein Bild rund vierhundert Millisekunden alt, sofern die Uhren abgeglichen sind. Der Frame heißt einfach camera und steht vermutlich nicht im URDF, wie beim laser des LiDAR. Die Einheit ist das Pixel; Meter werden daraus erst mit der Kalibrierung von morgen. Gemessen ist weniger, als es scheint: Belichtung, Weißabgleich und Kompression entscheidet die Kamera selbst, bevor ein Byte das Topic erreicht. Und eine Unsicherheit steht nirgends, selbst camera_info ist leer. cv_bridge packt das Bild zum bekannten Array aus, und Ergebnisse tragen den Header des Eingangsbilds. Den Knoten bauen Sie in Übung 4; das Gerüst steht schon hier zum Aufklappen.
+Die Odometrie war eine Schätzung, die als Messung aussah. Bevor wir Pixel verarbeiten, stellen wir der Kamera dieselben fünf Fragen wie in VL 04 jedem Treiber. Die Laborkamera liefert etwa zwanzig Bilder pro Sekunde als JPEG, roh wären es knapp hundertfünfzig Megabit pro Sekunde, komprimiert etwa ein Neuntel. Die Zeitstempel liegen in einem Raster von dreiunddreißig Millisekunden, und einige laufen sogar rückwärts. Beim Empfang ist ein Bild rund vierhundert Millisekunden alt, sofern die Uhren abgeglichen sind. Der Frame heißt einfach camera und steht vermutlich nicht im URDF, wie beim laser des LiDAR. Die Einheit ist das Pixel; Meter werden daraus erst mit der Kalibrierung in VL 06. Gemessen ist weniger, als es scheint: Belichtung, Weißabgleich und Kompression entscheidet die Kamera selbst, bevor ein Byte das Topic erreicht. Und eine Unsicherheit steht nirgends, selbst camera_info ist leer. cv_bridge packt das Bild zum bekannten Array aus, und Ergebnisse tragen den Header des Eingangsbilds. Den Knoten bauen Sie in Übung 4; das Gerüst steht schon hier zum Aufklappen.
 
 <details>
-<summary>🔧 <b>Für Ü 4:</b> Bildknoten, Nachrichtentypen, Werkzeuge (zum Aufklappen)</summary>
+<summary>🔧 <b>Für die Übung:</b> Bildknoten, Nachrichtentypen, Werkzeuge (zum Aufklappen)</summary>
 
 ```python
 import rclpy
@@ -292,7 +301,7 @@ ros2 topic bw /camera/image_compressed     # ≈ 2 MB/s
 ```
 
 + ohne cv_bridge: `cv2.imdecode(np.frombuffer(msg.data, np.uint8), cv2.IMREAD_COLOR)`
-+ rqt Image View braucht für `/camera/image_compressed` `image_transport republish` (Ü 4); das Kontrollbild oben folgt dem Namensmuster `<basis>/compressed`
++ rqt Image View braucht für `/camera/image_compressed` `image_transport republish` (Übung); das Kontrollbild oben folgt dem Namensmuster `<basis>/compressed`
 + Laboraufnahme vom 25.9.: 644 Bilder in 31 s, im Mittel 100 kB je Bild
 
 </details>
@@ -501,7 +510,7 @@ print("erste drei (Zeile, Spalte):", list(zip(zeilen[:3].tolist(), spalten[:3].t
 
 dbg = cv2.cvtColor(grau, cv2.COLOR_GRAY2BGR)
 dbg[hell] = (0, 165, 255)                # alle hellen Pixel orange färben (BGR)
-maske = hell.astype(np.uint8) * 255      # OpenCV erwartet Masken als uint8 mit 0 und 255
+maske = hell.astype(np.uint8) * 255      # bool → 0/1 (uint8) → 0/255: OpenCV kennt kein bool
 zeige("maske.png", ("Maske", maske), ("Kontrollbild", dbg))
 ```
 @opencv
@@ -586,6 +595,15 @@ flowchart LR
   style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
   style S fill:#ffa600,stroke:#b37400,color:#000
 ```
+
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 4:** Welche Pixel gehören zu einer Markierung?
+
++ Eingang: Draufsicht → Ausgang: Maske, weiß = Markierung
++ gut, wenn: Linien vollständig, Boden schwarz – auch bei wenig Licht und Streulicht
+
+</div>
 
 $$
 \text{Grau} = 0{,}299\,R + 0{,}587\,G + 0{,}114\,B
@@ -897,6 +915,26 @@ Eine Differenz von Nachbarn reagiert auch auf jedes Rauschkorn. Sobel nimmt desh
 1. glätten (Gauß) – Rauschen dämpfen; `cv2.Canny` macht das **nicht** selbst
 2. Gradient mit Sobel – Betrag und Richtung
 3. **Non-Maximum-Suppression:** quer zur Kante nur das Maximum behalten → 1 px breit
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
+
+<div style="flex: 1.2; min-width: 320px;">
+
+![Drei übereinander liegende Diagramme zu Zeile 120 der Draufsicht, Spalten 182 bis 203: oben ein vergrößerter Bildausschnitt mit einer hellen, etwa sieben Pixel breiten Linie, deren beide Ränder orange markiert sind; in der Mitte die Helligkeit als Balken, flach um 35, auf der Linie um 170; unten der Sobel-Betrag als Balken mit zwei Gipfeln, je vier Pixel breit, Werte 143, 403, 383, 120 und 140, 397, 395, 135; nur die Gipfelwerte 403 in Spalte 189 und 397 in Spalte 196 sind orange und bleiben, alle anderen sind grau und werden unterdrückt](images/nms_querschnitt.png "Non-Maximum-Suppression an Zeile 120 der Draufsicht, Gradientenbetrag √(G_s² + G_z²) (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 260px;">
+
++ Sobel-Betrag quer zur Kante: Kamm von ≈ 4 px Breite
++ jedes Pixel mit seinen zwei Nachbarn **in Gradientenrichtung** vergleichen (gerundet auf 0°, 45°, 90°, 135°) – kleiner als einer davon → 0
++ längs der Kante wird nichts unterdrückt, die Kante bleibt zusammenhängend
++ eine helle Linie hat **zwei** Kanten → zwei 1-px-Konturen im Abstand der Linienbreite, innen nichts
+
+</div>
+
+</section>
+
 4. **Hysterese:** über 150 sicher Kante, 50–150 nur, wenn an einer sicheren Kante hängend
 
 ```python -hilfe.py
@@ -956,7 +994,7 @@ zeige("canny.png", *kacheln)
 **Ausprobieren:** Bei welchen Schwellen erscheint der Rand des Reflexes als Kante? Mit vorgeschaltetem Gauß: mehr oder weniger Kantenpixel?
 
     --{{0}}--
-Der Gradientenbetrag zeigt breite, helle Säume um jede Markierung. Canny macht daraus saubere Kantenlinien in vier Schritten. Erst glätten, dann den Gradienten mit Sobel. Das Glätten gehört zum Verfahren, die OpenCV-Funktion erledigt es aber nicht selbst; bei echten Bildern gehört deshalb ein Gaußfilter davor. Unsere erzeugte Draufsicht ist bereits weich, deshalb fehlt er hier. Dann die Non-Maximum-Suppression: Quer zur Kante behalten wir nur das Pixel mit dem größten Betrag, die Kante wird ein Pixel dünn. Zuletzt zwei Schwellen. Was über der oberen liegt, ist sicher eine Kante. Was zwischen beiden liegt, zählt nur, wenn es an einer sicheren Kante hängt. So bleiben schwache Stücke einer echten Linie erhalten, einzelne Rauschpunkte nicht. Und der Reflex? Sein Rand ist weich, die Ableitung klein, Canny findet fast nichts.
+Der Gradientenbetrag zeigt breite, helle Säume um jede Markierung. Canny macht daraus saubere Kantenlinien in vier Schritten. Erst glätten, dann den Gradienten mit Sobel. Das Glätten gehört zum Verfahren, die OpenCV-Funktion erledigt es aber nicht selbst; bei echten Bildern gehört deshalb ein Gaußfilter davor. Unsere erzeugte Draufsicht ist bereits weich, deshalb fehlt er hier. Dann die Non-Maximum-Suppression. Der Querschnitt durch Zeile hundertzwanzig zeigt, warum sie nötig ist: Die Helligkeit steigt nicht in einem Schritt, sondern über zwei, drei Pixel, und der Sobel-Betrag bildet an jeder Kante einen Kamm von etwa vier Pixeln Breite. Jedes Pixel wird nun mit seinen beiden Nachbarn in Gradientenrichtung verglichen, also quer zur Kante. Ist es kleiner als einer von beiden, fällt es weg. Übrig bleibt der Gipfel, vierhundertdrei in Spalte hundertneunundachtzig und dreihundertsiebenundneunzig in Spalte hundertsechsundneunzig: die Stelle, an der die Helligkeit am steilsten ansteigt. Längs der Kante wird nichts unterdrückt, deshalb bleibt die Kante eine zusammenhängende Linie. Und achten Sie darauf: Aus einer hellen Linie werden zwei Kanten, eine an jedem Rand, dazwischen nichts. Canny liefert den Umriss eines Strichs, nicht seine Mitte. Zuletzt zwei Schwellen. Was über der oberen liegt, ist sicher eine Kante. Was zwischen beiden liegt, zählt nur, wenn es an einer sicheren Kante hängt. So bleiben schwache Stücke einer echten Linie erhalten, einzelne Rauschpunkte nicht. Und der Reflex? Sein Rand ist weich, die Ableitung klein, Canny findet fast nichts.
 
 ### Schwellwert oder Kanten?
 
@@ -1136,6 +1174,15 @@ flowchart LR
   style B fill:#ffa600,stroke:#b37400,color:#000
 ```
 
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 5:** eine saubere Maske
+
++ Eingang: Maske mit Staub und Lücken → Ausgang: etwa eine Fläche je Markierung
++ gut, wenn: feiner Staub weg, Linien in Form und Breite erhalten – größere Reste entfernt Stufe 6 über die Fläche
+
+</div>
+
 + Maske nach dem Schwellwert: **30** zusammenhängende Flächen – erwartet etwa **9**
 + **Nachbarschaftsoperation:** jedes Pixel mit seinem Umfeld
 
@@ -1144,14 +1191,14 @@ $$
 \text{Dilatation: } \max_{(i,j) \in \text{Kern}} m(z+i,\ s+j)
 $$
 
-![Drei Pixelraster 11 mal 13: die Maske mit einer drei Pixel breiten Linie mit einer Lücke, einem einzelnen Störpixel und einem kleinen Quadrat; nach der Erosion bleiben nur dünne Reste der Linie und ein Pixel des Quadrats, das Störpixel ist weg; nach der Dilatation sind alle Formen um ein Pixel gewachsen, die Lücke ist zu](images/morph_raster_1.png "Erosion und Dilatation mit einem 3 × 3-Kern: Minimum und Maximum über das Fenster (erzeugte Darstellung).")
+![Drei Pixelraster 13 mal 13: die Maske mit einer drei Pixel breiten Linie mit einer Lücke, einem einzelnen Störpixel und einem kleinen Quadrat; nach der Erosion bleiben nur dünne Reste der Linie und ein Pixel des Quadrats, das Störpixel ist weg; nach der Dilatation sind alle Formen um ein Pixel gewachsen, die Lücke ist zu](images/morph_raster_1.png "Erosion und Dilatation mit einem 3 × 3-Kern: Minimum und Maximum über das Fenster (erzeugte Darstellung).")
 
     --{{0}}--
 Die Maske hat dreißig Flächen statt neun, der Rest ist Staub. Stufe fünf räumt auf, wieder mit einer Nachbarschaftsoperation wie beim Sobel-Kern: Ein Fenster wandert über das Bild, nur nehmen wir jetzt keine gewichtete Summe. Die Erosion nimmt das Minimum: Ist ein Nachbar schwarz, wird das Pixel schwarz, jede Form verliert eine Randschicht. Die Dilatation nimmt das Maximum, jede Form wächst. Was bleibt nach einer Erosion mit drei mal drei von einem Staubkorn aus zwei mal zwei Pixeln, und was von einer sieben Pixel breiten Linie?
 
 ### Opening und Closing
 
-![Drei Pixelraster: die Maske; nach dem Opening ist das Störpixel verschwunden, Linie und Quadrat haben ihre alte Form; nach dem Closing ist die Lücke in der Linie geschlossen, das Störpixel aber noch da](images/morph_raster_2.png "Opening und Closing mit 3 × 3: Erosion und Dilatation hintereinander (erzeugte Darstellung).")
+![Zwei Reihen mit je drei Pixelrastern. Oben Opening: Maske, nach der Erosion bleiben nur die Mittelspalte der Linie und der Mittelpunkt des Quadrats, das Störpixel ist entfernt; nach der Dilatation haben Linie und Quadrat wieder ihre Form, die Lücke ist offen. Unten Closing: nach der Dilatation sind alle Formen gewachsen, die Lücke ist gefüllt, das Störpixel ist ein 3 mal 3-Quadrat; nach der Erosion haben die Formen wieder ihre Größe, die Lücke bleibt zu, das Störpixel ist wieder ein Pixel. Entfernte Pixel hellrot, hinzugekommene orange markiert](images/morph_raster_2.png "Opening und Closing Schritt für Schritt, Kern 3 × 3, beide von derselben Maske aus; hellrot: im Schritt entfernt, orange: hinzugekommen (erzeugte Darstellung).")
 
 ```python -hilfe.py
 import urllib.request
@@ -1204,10 +1251,11 @@ k = 3                                         # ausprobieren: 5, 7, 9
 kern = np.ones((k, k), np.uint8)
 offen = cv2.morphologyEx(maske, cv2.MORPH_OPEN, kern)    # erst erodieren, dann dilatieren
 zu    = cv2.morphologyEx(maske, cv2.MORPH_CLOSE, kern)   # erst dilatieren, dann erodieren
+beide = cv2.morphologyEx(offen, cv2.MORPH_CLOSE, kern)   # Opening, danach Closing
 
-for name, m in [("Maske", maske), ("Opening", offen), ("Closing", zu)]:
+for name, m in [("Maske", maske), ("Opening", offen), ("Closing", zu), ("beide", beide)]:
     print(f"{name:8s} {cv2.connectedComponents(m)[0] - 1:3d} Flächen")
-zeige("morphologie.png", ("Maske", maske), (f"Opening {k}x{k}", offen), (f"Closing {k}x{k}", zu))
+zeige("morphologie.png", ("Maske", maske), (f"Opening {k}x{k}", offen), (f"Closing {k}x{k}", zu), ("Opening, dann Closing", beide))
 ```
 @opencv
 
@@ -1215,15 +1263,55 @@ zeige("morphologie.png", ("Maske", maske), (f"Opening {k}x{k}", offen), (f"Closi
 
 + Opening entfernt helle Flecken, in die der Kern nicht passt
 + Closing schließt dunkle Lücken, schmaler als der Kern – auch die Lücke zwischen zwei Kanten
++ Closing entfernt nichts – Störpixel bleiben; für beides: erst Opening, dann Closing
+
+<details>
+<summary>Zum Nachlesen: Opening und Closing Schritt für Schritt</summary>
+
+Die Tabellen lesen die Grafik oben Zeile für Zeile, Kern 3 × 3: Linie 3 px breit mit 1 px Lücke, ein Störpixel, ein Quadrat 3 × 3.
+
+**Opening = erst Erosion, dann Dilatation**
+
+<!-- data-type="none" -->
+| Schritt | Linie | Lücke | Störpixel | Quadrat |
+| :-- | :-- | :-- | :-- | :-- |
+| Maske | 3 px breit | 1 px | 1 Pixel | 3 × 3 |
+| ① Erosion (Minimum) | nur die Mittelspalte, je 2 Pixel | 3 px | **weg** | nur der Mittelpunkt |
+| ② Dilatation (Maximum) | wieder 3 px breit | wieder 1 px – **bleibt offen** | bleibt weg | wieder 3 × 3 |
+
++ Erosion löscht alles, worin der Kern keinen Platz hat; Dilatation baut nur auf, was übrig ist
+
+**Closing = erst Dilatation, dann Erosion**
+
+<!-- data-type="none" -->
+| Schritt | Linie | Lücke | Störpixel | Quadrat |
+| :-- | :-- | :-- | :-- | :-- |
+| Maske | 3 px breit | 1 px | 1 Pixel | 3 × 3 |
+| ① Dilatation | 5 px breit | **zu** | 3 × 3 | 5 × 5 |
+| ② Erosion | wieder 3 px breit | **bleibt zu** – liegt jetzt im Inneren | wieder 1 Pixel | wieder 3 × 3 |
+
++ Dilatation füllt schmale Lücken; Erosion trägt nur den äußeren Rand wieder ab
+
+**Reihenfolge: erst Opening, dann Closing**
+
++ übliche Kette zum Bereinigen einer Maske: erst Staub weg, dann Lücken zu
++ umgekehrt kann das Closing nahe Störpixel zu einem Fleck verbinden, den das Opening nicht mehr entfernt:
+
+![Vier Pixelraster: Maske mit vier einzelnen Störpixeln im Abstand von 2 Pixeln; Opening und dann Closing entfernt alle; erst Closing verbindet sie zu einem 3 mal 3-Fleck; das anschließende Opening lässt diesen Fleck stehen](images/morph_reihenfolge.png "Reihenfolge mit Kern 3 × 3: Opening → Closing entfernt den Staub, Closing → Opening macht daraus einen Fleck (erzeugte Darstellung).")
+
++ Closing zuerst nur, wenn Lücken wichtiger sind als Staub, etwa Kanten zu Flächen schließen
++ in der Fahrbahnszene: Opening → Closing 3 × 3: 9 Flächen; die Reihenfolge ändert hier nur 3 Pixel
+
+</details>
 
     --{{0}}--
-Das Staubkorn ist weg, die Linie nur schmaler. Dilatieren wir danach mit demselben Kern, bekommen die Formen ihre Größe zurück, Verschwundenes bleibt weg. Das ist das Opening. Umgekehrt heißt es Closing: Es schließt schmale Lücken, etwa eine abgeriebene Stelle oder den Raum zwischen den beiden Kanten einer Linie.
+Das Staubkorn ist weg, die Linie nur schmaler. Dilatieren wir danach mit demselben Kern, bekommen die Formen ihre Größe zurück, Verschwundenes bleibt weg. Das ist das Opening. Umgekehrt heißt es Closing: Es schließt schmale Lücken, etwa eine abgeriebene Stelle oder den Raum zwischen den beiden Kanten einer Linie. Beide Reihen gehen von derselben Maske aus. Oben das Opening: Die Erosion entfernt das Störpixel ganz, die Dilatation baut nur auf, was übrig ist, deshalb bleibt es weg und die Lücke offen. Unten das Closing: Die Dilatation füllt die Lücke und macht aus dem Störpixel ein Quadrat, die Erosion trägt nur den Rand wieder ab. Die Lücke liegt jetzt innen und bleibt zu, das Störpixel wird wieder ein einzelnes Pixel. Ein Closing fügt nur hinzu, es entfernt nie etwas. Wer Staub und Lücken loswerden will, schaltet beides hintereinander: erst Opening, dann Closing.
 
 ### Die Kerngröße wählen
 
-+ Opening: Störung < Kern, deutlich kleiner als die Linienbreite (7 px; schräge Linien sind in Pixeln schmaler) → hier 3 × 3
++ Opening: Störung < Kern ≪ Linienbreite (7 px; schräge Linien schmaler für den Kern) → hier 3 × 3
 + Closing: Kern < Lücke, die erhalten bleiben soll – Strichlücke 40 px
-+ Closing für Kanten: Lücke zwischen den beiden Kanten einer Linie (6 px) < Kern ≤ Lücke Haltelinie–Randlinie (6 px) – gefordert 6 < k ≤ 6: unmöglich
++ Closing für Kanten: Kantenlücke der Linie (6 px) < Kern ≤ Lücke Haltelinie–Randlinie (6 px) → unmöglich
 + die geschlossene Fläche ist 8–9 px breit statt 7 – Breitenregel daran anpassen
 
 **Frage an Sie:** Jemand flickt Lücken mit einem Closing, dessen Kern 45 Pixel hoch ist. Was passiert mit der Mittellinie?
@@ -1302,6 +1390,15 @@ flowchart LR
   style MM fill:#eef6e9,stroke:#4a7c2c,stroke-dasharray: 4 3
   style Z fill:#ffa600,stroke:#b37400,color:#000
 ```
+
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 6:** Welche Fläche ist welche Markierung?
+
++ Eingang: bereinigte Maske → Ausgang: Komponenten mit Klasse, darunter die Striche der Mittellinie
++ gut, wenn: kein Fleck und kein Randstück als Strich durchgeht
+
+</div>
 
 **Zusammenhangskomponente:** alle weißen Pixel, die über weiße Nachbarn miteinander verbunden sind
 
@@ -1391,10 +1488,22 @@ zeige("labels.png", ("Labels", farbig))
 ```
 @opencv
 
-**Ausprobieren:** Mit `connectivity=4` – mehr oder weniger Flächen? Wo trennt sich etwas?
+**Ausprobieren:** Zerlegen Sie `maske` statt `offen`. Erst schätzen: Wie viele Flächen?
+
+<!-- data-type="none" -->
+| Rückgabe | Form (Szene) | Inhalt |
+| :------- | :----------- | :----- |
+| `n` | Zahl (10) | Anzahl Labels **mit** Hintergrund → Komponenten 1 … n − 1 |
+| `labels` | wie die Maske, 200 × 280, `int32` | je Pixel die Nummer seiner Komponente, 0 = Hintergrund |
+| `stats` | n × 5, `int32` | je Label eine Zeile: `x, y, w, h, Fläche` |
+| `centroids` | n × 2, `float64` | Schwerpunkt `(x, y)` je Label, mit Nachkommastellen |
+
++ `stats`-Spalten: `x, y` linke obere Ecke des Rahmens, `w, h` Breite und Höhe, Fläche = Anzahl Pixel – lesbar auch als `stats[i, cv2.CC_STAT_AREA]`
++ Rahmen achsparallel → sagt nichts über die Richtung; Fläche ≤ w · h
++ `x` = Spalte, `y` = Zeile – NumPy indiziert umgekehrt: `labels[y, x]`
 
     --{{0}}--
-OpenCV zerlegt die Maske mit einem Aufruf: Anzahl, Label-Bild, die Tabelle stats und die Schwerpunkte. Label null ist der Hintergrund; wer die Schleife bei null beginnt, hält den Boden für eine riesige Linie. In stats stehen Rahmen und Fläche, Rahmenecke und Schwerpunkt kommen als x und y. Für eine einzelne Komponente bauen wir wieder eine Maske: labels gleich i.
+OpenCV zerlegt die Maske mit einem Aufruf: Anzahl, Label-Bild, die Tabelle stats und die Schwerpunkte. Label null ist der Hintergrund; wer die Schleife bei null beginnt, hält den Boden für eine riesige Linie. Die Tabelle stats hat eine Zeile je Label: linke obere Ecke des Rahmens, seine Breite und Höhe und die Fläche, also die Zahl der Pixel. Der Rahmen steht immer achsparallel; über die Richtung einer schrägen Linie sagt er nichts, dafür brauchen wir gleich die Hauptachse. Rahmenecke und Schwerpunkt kommen als x und y, also erst Spalte, dann Zeile – genau andersherum als beim Zugriff auf das NumPy-Array. Für eine einzelne Komponente bauen wir wieder eine Maske: labels gleich i.
 
 ### Formmerkmale
 
@@ -1555,7 +1664,7 @@ for i in [7, 8]:                              # Strich und Papier
 ```
 @opencv
 
-**Ausprobieren:** Nach der Hörsaalaufgabe die Labels 1–9 durchrechnen und Ihre Zuordnung prüfen.
+**Ausprobieren:** Nach der Folie „Einteilen“ die Labels 1–9 durchrechnen und mit der Einteilung dort vergleichen.
 
 ************************************************************
 
@@ -1568,68 +1677,53 @@ Wir betrachten die Pixelkoordinaten als Punktwolke und fassen ihre Streuung in e
     --{{2}}--
 Liegen die Pixel gleichmäßig auf einer Strecke der Länge L, ergibt das Integral L Quadrat durch zwölf. Also ist die Länge die Wurzel aus zwölfmal dem großen Eigenwert, die Breite dasselbe mit dem kleinen. Probe: Zwölf mal vier ist achtundvierzig, die Wurzel knapp sieben, genau die Linienbreite. Jetzt trennen sich die beiden: Strich vierzig mal sieben, Papier sechsundzwanzig mal zwanzig. Die Hauptachse liefert noch den Winkel zur Fahrtrichtung. Die Formel gilt für rechteckige Flächen; für einen runden Fleck wie den Reflex liefert sie etwa siebenundachtzig Prozent des Durchmessers – für das Einteilen genügt das.
 
-### Einteilen: Aufgabe im Hörsaal
+### Einteilen: eine mögliche Lösung
 
-<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
-
-<div style="flex: 3; min-width: 300px;">
-
-**Aufgabe:** Teilen Sie die sechs Komponenten ein. Was ist was?
+**Meine Einteilung** der sechs Komponenten aus unserem Bild (Maße in px)
 
 <!-- data-type="none" -->
-| Komponente | Fläche (px) | Länge (px) | Breite (px) | Winkel |
-| :--------: | ----------: | ---------: | ----------: | -----: |
-| A          | 688         | 69         | 10,0        | 84°    |
-| B          | 279         | 40         | 7,0         | 6°     |
-| C          | 901         | 37         | 23,6        | 60°    |
-| D          | 21          | 5          | 4,5         | –      |
-| E          | 1405        | 201        | 7,0         | 6°     |
-| F          | 517         | 26         | 19,9        | 66°    |
-
-Zur Auswahl: Strich · Randlinie · Haltelinie · Papier · Reflex · Staub
+| Komponente | Fläche | Länge | Breite | Winkel | → Klasse |
+| :--------- | -----: | ----: | -----: | -----: | :------- |
+| Haltelinie | 688  | 69  | 10,0 | 84° | Querlinie |
+| Strich     | 279  | 40  | 7,0  | 6°  | Strich |
+| Reflex     | 901  | 37  | 23,6 | 60° | Fleck |
+| Staub      | 21   | 5   | 4,5  | –   | Störung |
+| Randlinie  | 1405 | 201 | 7,0  | 6°  | Randlinie |
+| Papier     | 517  | 26  | 19,9 | 66° | Fleck |
 
 **Szenenwerte** (nur diese erzeugte Szene): Linienbreite 7 px · Strichlänge 40 px · Mindestfläche 50 px
 
-**Klassen dieser Regel**
-
-+ Störung: zu klein · Fleck: zu breit für eine Linie
-+ Querlinie: quer zur Fahrtrichtung · Stummel: am Bildrand abgeschnittener oder zerfallener Rest, zu unsicher für die Gerade
-
-</div>
-
-<div style="flex: 2; min-width: 240px;">
-
-**Eine mögliche Regel** – relativ zu den Fahrbahnmaßen
+**Meine Regel** – relativ zu den Fahrbahnmaßen; Stummel = abgeschnittener oder zerfallener Rest, zu unsicher für die Gerade
 
 ```mermaid @mermaid
-flowchart TD
-  Q1{"Fläche < Mindestfläche?"} -->|ja| ST["Störung"]
-  Q1 -->|nein| Q2{"Breite > 2 × Linienbreite?"}
-  Q2 -->|ja| FL["Fleck"]
+flowchart LR
+  Q1{"Fläche <<br/>Mindestfläche?"} -->|nein| Q2{"Breite ><br/>2 × Linienbreite?"}
   Q2 -->|nein| Q3{"Winkel ≥ 45°?"}
-  Q3 -->|ja| QL["Querlinie"]
-  Q3 -->|nein| Q4{"Länge < 0,6 × Strichlänge?"}
-  Q4 -->|ja| SM["Stummel"]
-  Q4 -->|nein| Q5{"Länge ≤ 1,5 × Strichlänge?"}
-  Q5 -->|ja| SR["Strich"]
+  Q3 -->|nein| Q4{"Länge <<br/>0,6 × Strichlänge?"}
+  Q4 -->|nein| Q5{"Länge ≤<br/>1,5 × Strichlänge?"}
   Q5 -->|nein| RL["Randlinie"]
+  Q1 -->|ja| ST["Störung"]
+  Q2 -->|ja| FL["Fleck"]
+  Q3 -->|ja| QL["Querlinie"]
+  Q4 -->|ja| SM["Stummel"]
+  Q5 -->|ja| SR["Strich"]
 ```
-
-</div>
-
-</section>
 
     {{1}}
 ************************************************************
 
-<!-- data-type="none" -->
-| A | B | C | D | E | F |
-| :-: | :-: | :-: | :-: | :-: | :-: |
-| Haltelinie → Querlinie | Strich | Reflex → Fleck | Staub → Störung | Randlinie | Papier → Fleck |
+**Warum so**
 
-+ für diese erzeugte Szene: Fläche < 50 px · Breite > 14 px · Länge < 24 px · Länge ≤ 60 px
++ in Pixeln für diese Szene: Fläche < 50 · Breite > 14 · Länge < 24 · Länge ≤ 60
 + ohne Breite: Papier (66°) und Reflex (60°) wären Querlinien
-+ Winkel vor der Länge: bei 65 % Licht franst die Haltelinie auf 50 px aus – sonst ein „Strich“
++ Winkel vor Länge: bei 65 % Licht franst die Haltelinie auf 50 px aus – sonst ein „Strich“
+
+**Andere Lösungen sind genauso richtig**
+
++ andere Merkmale: Seitenverhältnis Länge/Breite, Lage im Bild, Abstand zur Nachbarkomponente
++ andere Reihenfolge, andere Klassen, andere Schwellen
++ statt Regeln: ein gelernter Klassifikator aus markierten Beispielen
++ Maßstab ist nicht meine Regel: begründet aus den Maßen Ihrer Strecke, geprüft an Ihren Testfällen
 
 > [!IMPORTANT]
 > **Merke:** Mittel- und Randlinie unterscheidet man nicht an der Helligkeit, sondern an der Form: Fläche, Länge, Breite und Winkel jeder Zusammenhangskomponente.
@@ -1637,25 +1731,10 @@ flowchart TD
 ************************************************************
 
     --{{0}}--
-Jetzt Sie, drei Minuten, gern zu zweit. Vor Ihnen stehen die Merkmale von sechs Komponenten aus unserem Bild. Ordnen Sie zu. Daneben steht eine mögliche Regel. Ihre Schwellen sind relativ zu den Maßen der Fahrbahn formuliert; die Werte dieser erzeugten Szene stehen unter der Tabelle. Prüfen Sie, ob die Regel zu denselben Antworten kommt wie Ihr Auge.
+So würde ich die Komponenten einteilen. Links stehen sechs Komponenten aus unserem Bild mit ihren Merkmalen und der Klasse, die meine Regel ihnen gibt. Darunter steht die Regel als Entscheidungsbaum. Ihre Schwellen sind relativ zu den Maßen der Fahrbahn formuliert, die Werte dieser erzeugten Szene stehen unter der Tabelle. Zuerst fällt alles heraus, was zu klein ist: der Staub. Dann alles, was breiter ist als zwei Linienbreiten: Reflex und Papier. Die Haltelinie steht fast quer. Was dann noch übrig ist, trennt die Länge: Der Strich ist vierzig mal sieben, die Randlinie zweihundert lang. Reste, die deutlich kürzer sind als ein Strich, etwa am Bildrand abgeschnitten, nenne ich Stummel und lasse sie für die Gerade weg.
 
     --{{1}}--
-D ist zu klein, Staub. C und F sind breiter als jede Linie, Reflex und Papier. A steht fast quer, die Haltelinie. B ist vierzig mal sieben, ein Strich, E zweihundert lang und längs, die Randlinie. In Pixeln heißt die Regel für diese erzeugte Szene: Fläche unter fünfzig, Breite über vierzehn, Stummel unter vierundzwanzig, Strich bis sechzig Pixel. Für Ihre Kamera und Ihre Ansicht gelten andere Zahlen. Die Reihenfolge ist nicht beliebig: Bei schwachem Licht franst die Haltelinie auf fünfzig Pixel aus und ginge ohne vorherige Winkelprüfung als Strich durch. Damit ist die Leitfrage beantwortet: Die Helligkeit trennt Markierung und Boden, unterscheiden können wir die Markierungen nur an ihrer Form.
-
-### Einteilung als Code
-
-```python
-laenge, breite, winkel = hauptachse(labels, i)          # Funktion aus dem Block „Orientierung“
-if winkel >= 45:                                         # eine Regel: quer zur Fahrtrichtung
-    klasse[i] = 'Querlinie'
-```
-
-+ Merkmale, Reihenfolge und Schwellen wählen Sie selbst – und begründen sie
-+ Schwellen hängen von Maßstab und Ansicht ab: in der Draufsicht fest, im Schrägbild je Zeile
-+ prüfen an Testfällen statt raten → „Varianten vergleichen“
-
-    --{{0}}--
-Im Code wird aus jeder Frage des Entscheidungswegs eine Bedingung, hier nur die Winkelprüfung. Welche Merkmale Sie nehmen, in welcher Reihenfolge und mit welchen Schwellen, entscheiden Sie in Ihrem Team. Begründen Sie die Werte aus den Maßen der Strecke und prüfen Sie sie an Testfällen; wie das geht, zeigen wir gleich.
+Warum gerade so? In Pixeln heißt die Regel für diese Szene: Fläche unter fünfzig, Breite über vierzehn, Stummel unter vierundzwanzig, Strich bis sechzig Pixel. Ohne die Breite wären Papier und Reflex Querlinien, denn beide stehen schräg. Und die Reihenfolge ist nicht beliebig: Bei schwachem Licht franst die Haltelinie auf fünfzig Pixel aus und ginge ohne vorherige Winkelprüfung als Strich durch. Das ist aber meine Lösung, nicht die Lösung. Sie können andere Merkmale nehmen, etwa das Seitenverhältnis oder die Lage im Bild, andere Klassen bilden, die Schwellen anders setzen oder einen Klassifikator aus markierten Beispielen lernen lassen. Für Ihre Kamera und Ihre Ansicht gelten ohnehin andere Zahlen. Gut ist eine Einteilung dann, wenn Sie jede Schwelle aus den Maßen Ihrer Strecke begründen können und sie an Ihren Testfällen besteht. Damit ist die Leitfrage beantwortet: Die Helligkeit trennt Markierung und Boden, unterscheiden können wir die Markierungen nur an ihrer Form.
 
 ### Weitere Verfahren: Zerlegen und auswählen
 
@@ -1681,7 +1760,7 @@ Komponenten sind ein Weg, die Maske zu zerlegen. Konturen beschreiben jede Fläc
 Label 0 ist alles Schwarze. Schleifen über die Komponenten beginnen deshalb bei 1.
 ***
 
-Eine Komponente hat Fläche 600, Länge 75, Breite 8, Winkel 4°. Was ergibt die Regel aus der Hörsaalaufgabe?
+Eine Komponente hat Fläche 600, Länge 75, Breite 8, Winkel 4°. Was ergibt die Regel von der Folie „Einteilen“?
 
 [( )] Strich
 [(X)] Randlinie
@@ -1735,6 +1814,73 @@ flowchart LR
   style M fill:#ffa600,stroke:#b37400,color:#000
 ```
 
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 7:** Wo liegt die Mittellinie im Bild?
+
++ Eingang: Pixel der Striche → Ausgang: Gerade in Hesse-Form $(\theta, d)$ – $\theta$ in Grad, $d$ in px zur Bildmitte unten
++ gut, wenn: die Gerade auf der Linie liegt, auch wenn ein falsches Stück dabei ist – das schafft die Hauptachse allein nicht (Ausreißer-Folie)
++ in Metern, bezogen auf den Roboter und die Spurmitte: Stufe 8, VL 06
+
+</div>
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
+
+<div style="flex: 1; min-width: 300px;">
+
+![Draufsicht mit den blau markierten Strichpixeln und der orangen Geraden durch sie; der Ursprung liegt in der Bildmitte am unteren Rand, x zeigt nach vorn, y nach links; ein roter Pfeil, die Normale, führt vom Ursprung senkrecht zur Geraden, beschriftet d gleich 44 Pixel, der Winkel theta gleich 84 Grad ist zwischen x-Achse und Normale eingezeichnet](images/gerade_hesse.png "Die Mittellinie in Hesse-Form, Ursprung Bildmitte unten (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 280px;">
+
+**Hesse-Form**
+
+$$
+x\cos\theta + y\sin\theta = d
+$$
+
++ Normale $n = (\cos\theta, \sin\theta)$ steht senkrecht auf der Geraden
++ $\theta$ = Winkel der **Normalen**, nicht der Linie – Linie zur Bildsenkrechten: $\theta - 90°$ = −6°
++ $d$ = Abstand zum Ursprung – hier 44 px, Linie links
++ Konvention: $n_y \ge 0$ (Normale nie nach rechts), also $0° \le \theta < 180°$ – das Vorzeichen von $d$ sagt die Seite
+
+</div>
+
+</section>
+
+    {{1}}
+<section>
+
+**Warum diese Form** und nicht $y = m x + n$?
+
++ jede Richtung darstellbar – $y = m x + n$ scheitert an Linien parallel zur $y$-Achse
++ $\theta$ und $d$ sind direkt Richtung und seitlicher Abstand – genau die Lage, die Stufe 8 braucht
++ Ursprung verschieben ändert nur $d$, nie $\theta$ – heute Bildmitte unten
++ Fehler senkrecht zur Geraden: $\sum_k \big(x_k\cos\theta + y_k\sin\theta - d\big)^2 \to \min$ – Lösung ist die Hauptachse aller Strichpixel, $n$ = Eigenvektor zum kleinsten Eigenwert, $d = n^\top \bar p$ (nächste Folie)
+
+</section>
+
+    --{{0}}--
+Wozu das Ganze? Am Ende wollen wir wissen, wo die Mittellinie vor dem Roboter liegt: wie weit seitlich und wie schräg zur Fahrtrichtung. Stufe sieben macht dafür aus Pixeln eine Gerade, und zwar in der Hesse-Form. Sie beschreibt eine Gerade durch ihre Normale und ihren Abstand zum Ursprung. Die Normale steht senkrecht auf der Geraden, theta ist ihr Winkel zur x-Achse, d der Abstand. Unser Ursprung ist die Bildmitte am unteren Rand, ein Punkt, den wir ohne jedes Wissen über den Roboter kennen. d ist hier vierundvierzig Pixel: So weit liegt die Mittellinie links dieses Punkts. Theta minus neunzig Grad ist der Winkel der Linie zur Bildsenkrechten, hier minus sechs Grad; schaut die Kamera geradeaus, ist das der Winkel zur Fahrtrichtung. Eine Kleinigkeit ist zu vereinbaren: theta und d beschreiben dieselbe Gerade wie theta plus hundertachtzig Grad und minus d. Wir lassen die Normale nie nach rechts zeigen; dann sagt das Vorzeichen von d, auf welcher Seite die Linie liegt.
+
+    --{{1}}--
+Warum diese Form und nicht y gleich m x plus n? Erstens kann sie jede Richtung darstellen, auch eine Linie genau längs der Fahrtrichtung oder quer durchs Bild. Zweitens sind ihre beiden Parameter direkt das, was Stufe acht braucht: Richtung und seitlicher Abstand. Drittens ändert ein anderer Ursprung nur d, die Richtung bleibt. Wir legen ihn heute in die Bildmitte unten; wie weit das vom Roboter entfernt ist und was daraus folgt, sehen wir in VL 06. Und viertens misst sie Fehler senkrecht zur Linie. Die Gerade mit der kleinsten Summe dieser Fehlerquadrate liefert die Hauptachse, die Sie von der Orientierung einer Komponente kennen. Das rechnen wir auf der nächsten Folie aus.
+
+<details>
+<summary>Zum Nachlesen: warum nicht $y = m x + n$?</summary>
+
+![Zwei Draufsichten einer geraden Fahrbahn mit denselben blau markierten Strichpixeln: links die Gerade spalte gleich f von zeile, sie liegt genau auf den Strichen; rechts die Gerade zeile gleich f von spalte, sie liegt waagerecht quer über dem Bild](images/gerade_richtung.png "Roboter fährt genau geradeaus: dieselben Pixel, zwei Ansätze mit np.polyfit (erzeugte Darstellung).")
+
++ $y = m x + n$ kann keine Gerade parallel zur $y$-Achse darstellen ($m \to \infty$)
++ `np.polyfit(a, b, 1)` misst Fehler nur in $b$ – rechts liegt die Linie parallel zur $b$-Achse, heraus kommt die Waagerechte
++ geht nur, wenn man die Achsen passend zur Linie wählt: `spalte = a · zeile + b` für Linien längs der Fahrtrichtung – Querlinien fallen dann heraus
++ Kurven kann keine Gerade beschreiben, auch die Hesse-Form nicht → stückweise Geraden oder Polynom („Weitere Verfahren“)
+
+</details>
+
+### Die Gerade berechnen
+
 ```python -hilfe.py
 import urllib.request
 import numpy as np
@@ -1782,42 +1928,53 @@ from hilfe import lade, zeige
 grau = lade()
 _, maske = cv2.threshold(grau, 110, 255, cv2.THRESH_BINARY)     # 110 und 3 × 3 gelten nur für diese Szene
 offen = cv2.morphologyEx(maske, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-n, labels, stats, centroids = cv2.connectedComponentsWithStats(offen, connectivity=8)
+anzahl, labels, stats, centroids = cv2.connectedComponentsWithStats(offen, connectivity=8)
 
-striche = [3, 7]                       # von Hand gewählt – in P 3 liefert Ihre Einteilung diese Liste
+striche = [3, 7]                       # von Hand gewählt – im Praktikum liefert Ihre Einteilung diese Liste
 zeilen, spalten = np.nonzero(np.isin(labels, striche))
-a, b = np.polyfit(zeilen, spalten, 1)  # spalte = a · zeile + b
-print(f"spalte = {a:.3f} · zeile + {b:.1f}")
-print(f"direkt vor dem Roboter (Zeile 199): Spalte {np.polyval([a, b], 199):.1f}")
+
+# Ursprung Bildmitte unten: x nach vorn (Zeile nimmt ab), y nach links, in Pixeln
+x = 199 - zeilen                       # unterste Zeile 199
+y = 140 - spalten                      # mittlere Spalte 140
+punkte = np.column_stack([x, y]).astype(float)
+
+# Hauptachse: die Normale der Geraden ist die Richtung der kleinsten Streuung
+mitte = punkte.mean(axis=0)
+werte, vektoren = np.linalg.eigh(np.cov((punkte - mitte).T))
+n = vektoren[:, 0]                     # Eigenvektor zum kleinsten Eigenwert
+if n[1] < 0:                           # Konvention: n_y ≥ 0, Normale nie nach rechts
+    n = -n
+theta = np.arctan2(n[1], n[0])
+d = n @ mitte                          # Gerade: x·cos θ + y·sin θ = d
+print(f"θ = {np.degrees(theta):.1f}°, d = {d:+.1f} px (d > 0: Linie links der Bildmitte)")
+print(f"Winkel der Linie zur Bildsenkrechten: {np.degrees(theta) - 90:+.1f}°")
+
+def bildpunkt(px, py):                 # (x vorn, y links) → (Spalte, Zeile) fürs Zeichnen
+    return int(140 - py), int(199 - px)
 
 dbg = cv2.cvtColor(grau, cv2.COLOR_GRAY2BGR)
-dbg[np.isin(labels, striche)] = (0, 165, 255)
-oben, unten = (int(np.polyval([a, b], 0)), 0), (int(np.polyval([a, b], 199)), 199)
-cv2.line(dbg, oben, unten, (255, 255, 255), 1)   # Punkte als (Spalte, Zeile)
-zeige("kontrollbild.png", ("Striche + Gerade", dbg))
+dbg[np.isin(labels, striche)] = (138, 113, 0)     # Striche blau (BGR) wie im Folienbild
+fuss = d * n                           # Punkt der Geraden, der dem Ursprung am nächsten liegt
+richtung = np.array([-n[1], n[0]])     # Richtung der Geraden, senkrecht zu n
+cv2.line(dbg, bildpunkt(*(fuss - 400 * richtung)), bildpunkt(*(fuss + 400 * richtung)), (0, 166, 255), 1)   # Gerade orange
+o = bildpunkt(0, 0)                                                          # Ursprung: Bildmitte unten
+cv2.arrowedLine(dbg, o, bildpunkt(30, 0), (255, 255, 255), 1, tipLength=0.25)  # x-Achse (vorn)
+cv2.arrowedLine(dbg, o, bildpunkt(*fuss), (60, 60, 230), 2, tipLength=0.15)    # Normale, Länge d
+cv2.circle(dbg, o, 4, (255, 255, 255), -1)
+cv2.putText(dbg, f"theta={np.degrees(theta):.0f} d={d:.0f}px", (150, 180), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (60, 60, 230), 1)
+zeige("kontrollbild.png", ("Striche, Gerade, Normale", dbg))
 ```
 @opencv
 
-**Ausprobieren:** Nehmen Sie das Papier (Label 8) dazu. Erst schätzen: Wie weit wandert die Gerade direkt vor dem Roboter?
+**Ausprobieren:** Nehmen Sie das Papier (Label 8) dazu. Erst schätzen: Wie ändern sich $d$ und $\theta$?
 
-+ kleinste Fehlerquadrate: $\sum_k \big(s_k - (a\,z_k + b)\big)^2 \to \min$
-+ Querlinie: Gerade sinnlos → Schwerpunkt aus `centroids`
-
-    --{{0}}--
-Stufe sieben macht aus Pixeln eine Linie. np.polyfit legt eine Ausgleichsgerade durch alle Strichpixel, so dass die Summe der quadrierten Abweichungen am kleinsten wird. Für die Haltelinie genügt der Schwerpunkt. Auffällig ist nur: Wir machen die Spalte zur Funktion der Zeile.
-
-### Warum `spalte = f(zeile)`?
-
-![Zwei Draufsichten einer geraden Fahrbahn mit denselben blau markierten Strichpixeln: links die Gerade spalte gleich f von zeile, sie liegt genau auf den Strichen; rechts die Gerade zeile gleich f von spalte, sie liegt waagerecht quer über dem Bild](images/gerade_richtung.png "Roboter fährt genau geradeaus: dieselben Pixel, zwei Ansätze (erzeugte Darstellung).")
-
-+ zu jeder Zeile **eine** Spalte – `polyfit` misst Abstände nur in der abhängigen Größe
-+ Zeile wächst nach hinten, Spalte nach rechts (VL 06): $x = 0{,}62\,\text{m} - \text{zeile} \cdot 2{,}5\,\text{mm}$, $y = (140 - \text{spalte}) \cdot 2{,}5\,\text{mm}$
-+ → `spalte = f(zeile)` ist $y = f(x)$ in `base_footprint`
++ Ursprung Bildmitte unten: `x = 199 - zeile`, `y = 140 - spalte`
++ Querlinien liegen an der Naht der Konvention: Haltelinie $\theta$ = 174°, $d$ = −112 px (gleichwertig: $\theta$ = −6°, $d$ = +112 px – liegt aber außerhalb von 0°…180°) – für ihre Lage genügt meist der Schwerpunkt
 
     --{{0}}--
-Fährt der Roboter geradeaus, stehen die Striche senkrecht. Zu jeder Zeile gehört eine Spalte, zu einer Spalte aber die ganze Linie, und polyfit liefert dann eine waagerechte Gerade quer durchs Bild. polyfit misst Fehler nur in der abhängigen Größe, die muss quer zur Linie liegen. In Roboterkoordinaten ist das y als Funktion von x, die Abweichung zur Seite über dem Weg nach vorn.
+Jetzt die Rechnung. Den Roboter kennen wir heute noch nicht, nur das Bild. Wir legen den Ursprung deshalb in die Bildmitte am unteren Rand: x ist hundertneunundneunzig minus Zeile, nach vorn, y ist hundertvierzig minus Spalte, nach links. Dann die Hauptachse aller Strichpixel, dieselbe Rechnung wie bei der Orientierung einer Komponente, nur für alle Striche zusammen. Der Eigenvektor zum kleinsten Eigenwert ist die Normale, das Skalarprodukt mit dem Schwerpunkt der Abstand. Heraus kommen theta gleich vierundachtzig Grad und d gleich vierundvierzig Pixel, im Kontrollbild sehen Sie Ursprung und Normale. Wo der Roboter relativ zu diesem Ursprung steht und wie viel ein Pixel in Metern ist, legt erst die Draufsicht fest, in VL 06.
 
-### Ein Ausreißer verschiebt die Gerade
+### Ein Ausreißer kippt die Gerade
 
 **Frage an Sie:** Ein Stück der Randlinie (rot) wurde fälschlich als Strich eingeteilt. Wohin wandert die Gerade?
 
@@ -1835,18 +1992,19 @@ Fährt der Roboter geradeaus, stehen die Striche senkrecht. Zu jeder Zeile gehö
 
 <div style="flex: 3; min-width: 300px;">
 
-![Wie zuvor mit zwei Geraden: gestrichelt blau nur durch die Striche, sie liegt auf der Mittellinie; orange mit dem Randlinienstück, sie liegt etwa ein Drittel des Wegs zur Randlinie daneben](images/gerade_ausreisser_2.png "Ein falsches Stück zieht die Gerade um 26 bis 32 px zur Seite (erzeugte Darstellung).")
+![Wie zuvor mit zwei Geraden: gestrichelt blau nur durch die Striche, sie liegt auf der Mittellinie; orange mit dem Randlinienstück, sie liegt fast quer über der Fahrbahn und verbindet Mittellinie und Randstück](images/gerade_ausreisser_2.png "Ein falsches Stück kippt die Gerade fast quer: θ von 84° auf 14° (erzeugte Darstellung).")
 
 </div>
 
 <div style="flex: 2; min-width: 260px;">
 
-+ Mittel- und Randlinie: 88 px = 22 cm auseinander
-+ Versatz 26–32 px = 6,5–8 cm – ein Drittel des Wegs zur Randlinie
-+ im Fit: 837 Pixel = 555 Strichpixel + 282 vom Randstück
++ im Fit: 837 Pixel = 555 Strichpixel + 282 vom Randstück, 88 px = 22 cm daneben
++ Streuung im Fit: längs der Striche ≈ 35 px, quer zum Randstück ≈ 42 px → quer gewinnt
++ $\theta$: 84° → 14°, die Gerade liegt fast quer
++ `polyfit` (Richtung fest nach vorn): verschoben um 26–32 px – kleiner, aber ebenso falsch
 + **Konsens zählen:** Pixel senkrecht höchstens 4 px neben der Geraden
-  + verschobene Gerade: 0 von 837
-  + Kandidat durch nur einen Strich: 548
+  + gekippte Gerade: 60 von 837, nur Pixel des Randstücks
+  + Kandidat durch nur einen Strich: 555, alle Strichpixel
 
 </div>
 
@@ -1858,7 +2016,7 @@ Fährt der Roboter geradeaus, stehen die Striche senkrecht. Zu jeder Zeile gehö
 Erinnern Sie sich an die Bruchstücke der Randlinie bei schwachem Licht? Nehmen wir an, ein solches Stück ist als Strich durchgegangen. Es hat halb so viele Pixel wie beide Striche zusammen und liegt zweiundzwanzig Zentimeter weiter rechts. Wohin wandert die Gerade?
 
     --{{1}}--
-Sie wandert sechseinhalb bis acht Zentimeter nach rechts, ein Drittel des Wegs zur Randlinie, und liegt auf keiner Linie mehr. Die Ausgleichsgerade ist ein gewichteter Mittelwert, jedes Pixel zieht mit: 282 von 837 Pixeln liegen 88 Pixel daneben, 282 durch 837 mal 88 sind knapp dreißig Pixel. Weil das Randstück fast parallel liegt, verschiebt sich die Gerade nur; läge der Ausreißer an einem Ende, würde sie sich auch drehen. Wie beim Sigma in VL 04 ziehen wenige weite Werte den Mittelwert, und robust wird es, wenn wir zählen statt mitteln: Wir legen eine Kandidatengerade zum Beispiel durch nur einen Strich und zählen die Pixel, die höchstens vier Pixel daneben liegen. Dieser Kandidat sammelt fünfhundertachtundvierzig Unterstützer, die verschobene Gerade keinen.
+Sie kippt fast quer, theta springt von vierundachtzig auf vierzehn Grad. Die Hauptachse sucht die Richtung der größten Streuung. Quer liegt ein Drittel der Pixel achtundachtzig Pixel daneben, das ergibt eine Streuung von knapp zweiundvierzig Pixeln. Längs der Striche sind es nur noch rund fünfunddreißig, denn das Randstück liegt mitten im Längsbereich und drückt die Streuung dort. Die Querrichtung gewinnt deutlich, und die Gerade verbindet Mittellinie und Randstück. polyfit hätte die Gerade nur um sechsundzwanzig bis zweiunddreißig Pixel verschoben, weil es die Richtung nach vorn fest vorgibt: kleiner, aber ebenso falsch. Die Freiheit, jede Richtung darzustellen, hat ihren Preis. Beide sind Mittelwerte, und wie beim Sigma in VL 04 ziehen wenige weite Werte mit. Robust wird es, wenn wir zählen statt mitteln: Wir legen eine Kandidatengerade zum Beispiel durch nur einen Strich und zählen die Pixel, die höchstens vier Pixel daneben liegen. Dieser Kandidat sammelt fünfhundertfünfundfünfzig Unterstützer, alle Strichpixel. Die gekippte Gerade sammelt sechzig, und das sind Pixel des Randstücks.
 
 ### Weitere Verfahren: Linienmodell
 
@@ -1867,32 +2025,35 @@ Sie wandert sechseinhalb bis acht Zentimeter nach rechts, ein Drittel des Wegs z
 | :-------- | :----- | :------- | :------------ |
 | **RANSAC** – zufällige Minimalstichproben, Kandidat mit dem größten Konsens gewinnt | ignoriert Ausreißer | zufällig; Toleranz und Zahl der Versuche wählen | wenn Fehleinteilungen vorkommen (VL 09) |
 | **Hough-Gerade** – siehe Stufe 6, liefert direkt Geraden (`cv2.HoughLines`) | mehrere Geraden zugleich, robust gegen Lücken | nur Geraden; Genauigkeit hängt vom Winkelraster ab | Kantenbild mit mehreren Linien |
-| **Parabel oder Spline** – Polynom höheren Grades (`np.polyfit(..., 2)`) | folgt Kurven | braucht lange Stücke, schwingt an den Enden | Kurven |
+| **Explizite Gerade** – `spalte = a · zeile + b` mit `np.polyfit(zeilen, spalten, 1)` | einfach; Richtung nach vorn fest, Ausreißer verschieben nur | keine Querlinien; Fehler nur in der Spalte gemessen | Linien längs der Fahrtrichtung |
+| **Stückweise Geraden** – mehrere kurze Abschnitte, je eine Hesse-Gerade (Split-and-Merge, VL 07) | folgt Kurven, jede Richtung | mehr Modelle, Übergänge wählen | Kurven |
+| **Parabel oder Spline** – Polynom höheren Grades (`np.polyfit(zeilen, spalten, 2)`) | folgt Kurven | braucht lange Stücke, schwingt an den Enden; nur solange die Linie nach vorn läuft | sanfte Kurven |
 | **Tracking** – Modell des letzten Bildes als Startwert und Suchbereich, später mit Kalman-Filter (VL 10/11) | glättet, überbrückt Lücken | reagiert träge, ein Fehler kann sich festsetzen | Fahrt: bei ≈ 20 Hz und 0,22 m/s ≈ 1,1 cm je Bild (VL 04) |
 
 **Brücke zu Stufe 8**
 
-+ die Gerade beschreibt die Mittellinie, nicht die Spurmitte – welche Linie zur eigenen Spur gehört und wie daraus die Lage folgt: Stufe 8, morgen
-+ in einer Strichlücke das Modell auswerten (`np.polyval`), nicht Pixel ablesen
++ die Gerade beschreibt die Mittellinie, nicht die Spurmitte – welche Linie zur eigenen Spur gehört und wie daraus die Lage folgt: Stufe 8, VL 06
++ in einer Strichlücke das Modell auswerten, nicht Pixel ablesen
 
     --{{0}}--
-Aus der Konsens-Idee wird in VL 09 RANSAC. Daneben gibt es die Hough-Gerade, Parabeln oder Splines für Kurven und das Verfolgen der Linie über mehrere Bilder. Bei zwanzig Bildern pro Sekunde und 0,22 Metern pro Sekunde fährt der Roboter rund 1,1 Zentimeter je Bild, das kennen Sie aus VL 04. Die Linie ändert sich von Bild zu Bild also kaum, das letzte Ergebnis ist eine gute Vorhersage. Und noch eine Brücke: Unsere Gerade beschreibt die Mittellinie, nicht die Spurmitte. Welche Linie zu Ihrer Spur gehört und wie daraus die Lage folgt, ist Stufe acht, morgen. Wo gerade eine Strichlücke ist, werten Sie dafür das Modell aus, statt nach Pixeln zu suchen.
+Aus der Konsens-Idee wird in VL 09 RANSAC. Daneben gibt es die Hough-Gerade, die ebenfalls mit Winkel und Abstand arbeitet, die explizite Gerade mit polyfit, stückweise Geraden, Parabeln oder Splines für Kurven und das Verfolgen der Linie über mehrere Bilder. Bei zwanzig Bildern pro Sekunde und 0,22 Metern pro Sekunde fährt der Roboter rund 1,1 Zentimeter je Bild, das kennen Sie aus VL 04. Die Linie ändert sich von Bild zu Bild also kaum, das letzte Ergebnis ist eine gute Vorhersage. Und noch eine Brücke: Unsere Gerade beschreibt die Mittellinie, nicht die Spurmitte. Welche Linie zu Ihrer Spur gehört und wie daraus die Lage folgt, ist Stufe acht in VL 06. Wo gerade eine Strichlücke ist, werten Sie dafür das Modell aus, statt nach Pixeln zu suchen.
 
 <details>
 <summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
 
-Der Roboter fährt genau geradeaus, die Mittellinie steht senkrecht in der Draufsicht. Welcher Aufruf liefert eine brauchbare Gerade?
+Die Mittellinie steht im Bild genau senkrecht, 40 px links der Bildmitte. Welche Hesse-Parameter hat sie (Ursprung Bildmitte unten, Normale nach links)?
 
-[(X)] `np.polyfit(zeilen, spalten, 1)`
-[( )] `np.polyfit(spalten, zeilen, 1)`
+[(X)] $\theta = 90°$, $d = +40$ px
+[( )] $\theta = 0°$, $d = +40$ px
+[( )] $\theta = 90°$, $d = -40$ px
 ***
-Zu jeder Zeile gehört eine Spalte, aber nicht umgekehrt. `polyfit` misst Abweichungen in der abhängigen Größe; die muss quer zur Linie liegen.
+Die Normale steht senkrecht auf der Linie und zeigt nach links, also in $y$-Richtung: $\theta = 90°$. Die Linie liegt auf dieser Seite, $d$ ist positiv. $\theta = 0°$ wäre eine Linie quer durchs Bild.
 ***
 
 Ein falsch eingeteiltes Stück der Randlinie geht in die Ausgleichsgerade ein. Was passiert?
 
 [( )] fast nichts, ein Stück unter vielen fällt kaum ins Gewicht
-[(X)] die Gerade wird deutlich zum Ausreißer hingezogen – verschoben, und gedreht, wenn er an einem Ende liegt
+[(X)] die Gerade wird zum Ausreißer hingezogen – verschoben, gedreht, im Extremfall quer gelegt
 [( )] `np.polyfit` erkennt den Ausreißer und ignoriert ihn
 ***
 Kleinste Quadrate mitteln: Weit entfernte Pixel ziehen sogar besonders stark, weil ihr Abstand quadriert eingeht.
@@ -1900,7 +2061,7 @@ Kleinste Quadrate mitteln: Weit entfernte Pixel ziehen sogar besonders stark, we
 
 </details>
 
-## Varianten vergleichen
+## Die eigene Kette testen
 
 ```mermaid @mermaid
 flowchart LR
@@ -1925,28 +2086,90 @@ flowchart LR
   style P fill:#ffa600,stroke:#b37400,color:#000
 ```
 
-+ **Kontrollbild:** was der Knoten erkannt hat, als eigenes Topic
-+ **Testfälle:** normal, Licht 65 %, Streulicht + weicher Schatten, harter Schatten – Reflex, Haltelinie, Papier in jedem Bild
-+ **Kennzahl:** seitlicher Abstand zur wahren Mittellinie, gemittelt über alle Zeilen; Treffer, wenn unter 4 px (1 cm)
+**Fünf praktische Schritte**
 
-<!-- data-type="none" -->
-| 20 erzeugte Bilder je Fall, Fahrbahn −8° … 8° gedreht | A: Otsu + Opening | B: Canny + Closing 7 × 7 |
-| :---------------------- | :-----------------: | :-----------------: |
-| normal                  | 20 / 20 (0,1 mm)    | 19 / 20 (0,9 mm)    |
-| Licht 65 %              | 20 / 20 (0,2 mm)    | 20 / 20 (0,6 mm)    |
-| Streulicht + weicher Schatten | 13 / 20 (0,4 mm) | 20 / 20 (1,1 mm)    |
-| harter Schatten         | 16 / 20 (0,1 mm)    | 19 / 20 (0,9 mm)    |
-| Rechenzeit je Bild (Median, Laptop) | 2 ms    | 6 ms                |
+1. **Testbilder:** aus Ihrer Aufnahme, ein Ordner je Fall – normal, wenig Licht, Streulicht, Schatten, Reflex, Haltelinie, Papier
+2. **Referenz:** je Testbild die Mittellinie von Hand markieren – oder Bilder mit bekannter Linie erzeugen
+3. **Stufe für Stufe:** jede Stufe als eigene Funktion, Zwischenbilder ansehen, Kontrollbild als Topic
+4. **Parameter statt Konstanten:** Schwelle, Kerngröße, Mindestfläche als ROS-Parameter – im Betrieb änderbar
+5. **Automatisch bewerten:** ein Testskript über alle Bilder, eine Metrik, nach jeder Änderung
 
-Treffer, in Klammern Median des Abstands · danach jeweils dieselben Stufen 6 und 7
+> [!TIP]
+> **Tipp – Kontrollbild:** Veröffentlichen Sie zu jeder Bildverarbeitung ein Kontrollbild als eigenes Topic. Eine falsche Einteilung sehen Sie dort sofort; in den Zahlen Ihres Ergebnis-Topics sehen Sie sie nie.
 
-+ Streulicht: A findet in 7 von 20 Bildern gar keine Mittellinie – die übrigen 13 sind Treffer
-+ harter Schatten: B findet an der Schattengrenze eine Kante; sie verschmilzt mit Haltelinie und Randlinie – die Mittellinie bleibt, die Randlinie ist weg
-+ eine Kennzahl prüft nur, was sie misst – solche Verschmelzungen zeigt nur das Kontrollbild
-+ echte Bilder: je Testbild 2–3 Punkte der Linie von Hand markieren → Referenz
-+ Abstand ≈ 0,1 mm an erzeugten Bildern = Genauigkeit der Rechnung **unter Idealbedingungen** – am Roboter begrenzen Kalibrierung und $H$ die Genauigkeit (VL 06)
+    {{1}}
+************************************************************
 
-![Zwei Kontrollbilder der Szene mit Streulicht: links Variante A, der helle Boden links ist eine große rote Fläche, die rechte Randlinie im Schatten nur teilweise erkannt; rechts Variante B, beide Randlinien und die Striche erkannt, die Haltelinie aber mit der rechten Randlinie zu einem roten Fleck verschmolzen; in beiden die gefundene Gerade weiß und die wahre Mittellinie gestrichelt](images/varianten_streulicht.png "Streulicht und Schatten: Kontrollbilder beider Varianten (erzeugte Darstellung).")
+**Prüfraster je Stufe: die fünf Treiberfragen aus VL 04**
+
+1. Rechenzeit je Bild gegen ≈ 49 ms Budget – Otsu + Opening ≈ 2 ms, Canny + Closing ≈ 6 ms
+2. `header` weiterreichen
+3. Pixel oder Meter, welcher Frame?
+4. gemessen oder geschätzt – ab Stufe 4 alles geschätzt
+5. Unsicherheit – z. B. kippt ein einziger Ausreißer die Gerade um 70°
+
+************************************************************
+
+    --{{0}}--
+Wie finden Sie heraus, ob Ihre Kette taugt, und welche von zwei Varianten besser ist? Nicht nach Gefühl, sondern mit fünf praktischen Schritten. Erstens Testbilder aus Ihrer eigenen Aufnahme, sortiert nach Fällen, auch den unangenehmen. Zweitens eine Referenz: Wo liegt die Linie wirklich? Drittens testen Sie Stufe für Stufe und schauen sich die Zwischenbilder an, statt nur das Endergebnis. Viertens gehören Schwellen und Kerngrößen nicht als Zahl in den Code, sondern als Parameter, die Sie im Betrieb ändern können. Und fünftens bewertet ein Skript alle Testbilder mit einer Metrik, nach jeder Änderung. Die folgenden Folien zeigen zu jedem Schritt das Werkzeug.
+
+    --{{1}}--
+Noch ein Werkzeug zum Prüfen kennen Sie schon: die fünf Fragen an jeden Treiber. Stellen Sie sie an jede Stufe, die Sie selbst schreiben. Wie lange rechnet sie? Bei zwanzig Bildern pro Sekunde bleiben knapp fünfzig Millisekunden je Bild, für die ganze Kette. Reicht sie den Header weiter? Liefert sie Pixel oder Meter, in welchem Frame? Ist ihr Ergebnis gemessen oder geschätzt? Ab der Segmentierung ist alles eine Schätzung, auch wenn es als Zahl sehr genau aussieht. Und wie unsicher ist es? Ein einziger Ausreißer verschiebt oder kippt die Gerade.
+
+### Testbilder und Referenz
+
++ Bilder aus der Aufnahme holen: Hilfe in der „Aufgabe der Woche“ (`rosbag2_py`)
++ je Fall ein Ordner, auch Fälle, die die Vorlesung nicht zeigt – Ihre Strecke, Ihr Licht
++ Referenz: je Bild zwei Punkte auf der Mittellinie markieren (Bildbetrachter oder `cv2.setMouseCallback`) → `referenz.csv`
++ aus den zwei Punkten die Referenzgerade in Hesse-Form:
+
+```python
+import numpy as np
+
+def hesse_aus_punkten(p1, p2, hoehe=200, breite=280):
+    """Zwei Punkte (Spalte, Zeile) → (θ in rad, d in px), Ursprung Bildmitte unten."""
+    z0, s0 = hoehe - 1, breite // 2                      # Draufsicht: Zeile 199, Spalte 140
+    a = np.array([z0 - p1[1], s0 - p1[0]], float)        # (x vorn, y links)
+    b = np.array([z0 - p2[1], s0 - p2[0]], float)
+    t = (b - a) / np.linalg.norm(b - a)                   # Richtung der Linie
+    n = np.array([-t[1], t[0]])                           # Normale
+    if n[1] < 0:
+        n = -n                                            # Konvention: n_y ≥ 0
+    return np.arctan2(n[1], n[0]), n @ a
+```
+
++ eigenes Bild 640 × 480: `hesse_aus_punkten(p1, p2, 480, 640)` – gleicher Ursprung wie Ihre Kette
++ **erzeugte Bilder** mit bekannter Linie (wie in dieser Vorlesung): Wahrheit exakt bekannt, Fälle gezielt einstellbar – aber idealisiert; echte Bilder ersetzen sie nicht
+
+    --{{0}}--
+Testbilder holen Sie aus Ihrer Aufnahme, das Werkzeug dafür steht in der Aufgabe der Woche. Sortieren Sie sie nach Fällen und nehmen Sie auch Fälle auf, die in der Vorlesung nicht vorkommen, denn Ihre Strecke und Ihr Licht kennen nur Sie. Für jedes Bild brauchen Sie eine Referenz. Zwei Punkte auf der Mittellinie reichen; ein Bildbetrachter zeigt die Pixelkoordinaten an, oder Sie schreiben sich ein kleines Klickwerkzeug mit OpenCV. Aus den zwei Punkten wird dieselbe Hesse-Form wie in Stufe sieben, damit Sie Ergebnis und Referenz direkt vergleichen können. In dieser Vorlesung haben wir Bilder erzeugt, bei denen die wahre Linie bekannt ist. Das ist bequem und erlaubt gezielte Fälle, bleibt aber idealisiert.
+
+### Stufe für Stufe
+
++ jede Stufe eine Funktion: Eingang → Ausgang, wie in den orangen Zielkästen
++ dieselben Funktionen im ROS-Knoten und im Testskript – der Knoten ruft sie nur auf
++ Zwischenbilder speichern oder veröffentlichen: Maske, bereinigte Maske, Labels, Gerade
++ Fehler dort suchen, wo das Zwischenbild zum ersten Mal falsch aussieht
+
+```python
+def segmentieren(grau, schwelle):      ...   # → Maske
+def bereinigen(maske, kern):           ...   # → Maske
+def zerlegen(maske, regeln):           ...   # → Pixel der Striche
+def linienmodell(zeilen, spalten):     ...   # → (θ, d) oder None
+```
+
++ **Stufe ≠ Knoten:** Knotengrenze nur, wo die Schnittstelle klein und stabil ist oder andere das Ergebnis brauchen – jede Grenze kostet Kopie, Latenz und Header-Pflege
+
+```mermaid @mermaid
+flowchart LR
+  K["Kameratreiber<br/>/camera/image_compressed"] --> D["Knoten Draufsicht<br/>Stufen 2–3"]
+  D -->|"/draufsicht (Image)"| S["Knoten Spurerkennung<br/>Stufen 4–7 als Funktionen"]
+  S -->|"Linie (θ, d) + Header"| L["Knoten Lage / Regler<br/>Stufe 8, Block 5"]
+  S -.->|"Kontrollbild, per Parameter abschaltbar"| R["rqt_image_view"]
+```
+
+Eine mögliche Aufteilung – keine Vorgabe.
+
 
 <details>
 <summary>Zum Nachlesen: ein Kontrollbild zeichnen</summary>
@@ -1960,7 +2183,8 @@ for i, k in klasse.items():
     if k == 'Querlinie':
         cx, cy = centroids[i]                                # Schwerpunkt (Spalte, Zeile)
         cv2.circle(dbg, (int(cx), int(cy)), 4, (255, 255, 255), 1)
-cv2.line(dbg, (int(np.polyval([a, b], 0)), 0), (int(np.polyval([a, b], 199)), 199), (255, 255, 255), 1)
+fuss, richtung = d * n, np.array([-n[1], n[0]])           # Gerade aus dem Block „Die Gerade berechnen“
+cv2.line(dbg, bildpunkt(*(fuss - 400 * richtung)), bildpunkt(*(fuss + 400 * richtung)), (255, 255, 255), 1)
 ```
 
 + Punkte immer als (Spalte, Zeile); `putText` kennt keine Umlaute
@@ -1969,27 +2193,80 @@ cv2.line(dbg, (int(np.polyval([a, b], 0)), 0), (int(np.polyval([a, b], 199)), 19
 
 </details>
 
-> [!TIP]
-> **Tipp – Kontrollbild:** Veröffentlichen Sie zu jeder Bildverarbeitung ein Kontrollbild als eigenes Topic. Eine falsche Einteilung sehen Sie dort sofort; in den Zahlen Ihres Ergebnis-Topics sehen Sie sie nie.
+    --{{0}}--
+Bauen Sie Ihre Kette so, dass jede Stufe eine eigene Funktion ist, mit genau dem Eingang und Ausgang aus den orangen Kästen. Dann kann der ROS-Knoten die Funktionen aufrufen, und Ihr Testskript ruft dieselben Funktionen ohne ROS auf, direkt auf den Testbildern. Läuft etwas schief, sehen Sie sich die Zwischenbilder der Reihe nach an. Der Fehler sitzt in der ersten Stufe, deren Bild falsch aussieht, nicht dort, wo die falsche Zahl herauskommt. Und nicht jede Stufe braucht einen eigenen Knoten. Jede Knotengrenze kostet eine Kopie des Bildes, Latenz und die Pflege des Headers. Eine Grenze lohnt sich dort, wo die Schnittstelle klein und stabil ist oder andere das Ergebnis brauchen: etwa die Draufsicht als Bild, die auch eine Schilderkennung nutzen könnte, oder die Linie als zwei Zahlen mit Header für den Regler. Die Skizze ist eine Möglichkeit, die Aufteilung entscheiden Sie im Team.
 
-    {{1}}
-************************************************************
+### Parameter statt Konstanten
 
-**Prüfraster je Stufe: die fünf Treiberfragen aus VL 04**
+```python
+self.declare_parameter("schwelle", 110)
+self.declare_parameter("kern", 3)
+self.declare_parameter("mindestflaeche", 50)
+...
+schwelle = self.get_parameter("schwelle").value   # in jedem Callback lesen → Änderungen wirken sofort
+```
 
-1. Rechenzeit je Bild gegen ≈ 49 ms Budget – A ≈ 2 ms, B ≈ 6 ms
-2. `header` weiterreichen
-3. Pixel oder Meter, welcher Frame?
-4. gemessen oder geschätzt – ab Stufe 4 alles geschätzt
-5. Unsicherheit – z. B. Versatz 6,5–8 cm durch einen Ausreißer
+```bash
+ros2 param set /spurerkennung schwelle 90                  # im Betrieb ändern
+ros2 run rqt_reconfigure rqt_reconfigure                   # Schieberegler für alle Parameter
+ros2 param dump /spurerkennung > spur.yaml                 # gute Werte sichern
+ros2 run spur spurerkennung --ros-args --params-file spur.yaml
+```
 
-************************************************************
++ ROS 2 hat keinen zentralen Parameterserver wie ROS 1 – jeder Knoten hält seine Parameter selbst
++ Werte aus der Datei, nicht aus dem Code: dieselbe Kette mit anderen Werten für anderes Licht
 
     --{{0}}--
-Wie entscheiden Sie zwischen Verfahren? Nicht nach Geschmack, sondern mit drei Werkzeugen. Ein Kontrollbild zeigt, was der Knoten erkannt hat. Testfälle legen fest, woran sich eine Lösung messen lassen muss: normales Licht, wenig Licht, Streulicht mit Schatten, dazu Reflex, Haltelinie und Papier. Und eine Kennzahl macht den Vergleich ehrlich, hier der mittlere Abstand der gefundenen zur wahren Mittellinie. Zwei Varianten haben wir je zwanzig Mal laufen lassen. Bei normalem und schwachem Licht sind beide gut, der Schwellwert sogar etwas genauer und schneller. Bei Streulicht findet die Schwellwert-Variante in sieben von zwanzig Bildern gar keine Mittellinie, die übrigen dreizehn sind Treffer; die Kanten-Variante trifft immer. Bei einem harten Schatten findet sie aber an der Schattengrenze eine Kante, und ihr Closing verbindet Haltelinie, Schattenkante und Randlinie zu einem Fleck. Unsere Kennzahl misst nur die Mittellinie und sieht davon nichts; das zeigt allein das Kontrollbild. Bei echten Bildern kennen wir die wahre Linie nicht, dann markieren wir je Testbild zwei, drei Punkte von Hand. Keine Variante gewinnt überall, und genau das sollen Ihre Testfälle sichtbar machen. Eine Warnung zu den kleinen Zahlen: Ein Zehntel Millimeter an erzeugten Bildern sagt nur, dass die Rechnung selbst fast nichts verfälscht, wenn die Geometrie perfekt ist. Wie genau der Roboter die Linie findet, begrenzen Kalibrierung und Homographie.
+Schwellen, Kerngrößen und Mindestflächen hängen von Ihrer Strecke und Ihrem Licht ab. Schreiben Sie sie deshalb nicht als Zahl in den Code, sondern als Parameter des Knotens. In ROS 2 hält jeder Knoten seine Parameter selbst, einen zentralen Parameterserver wie in ROS 1 gibt es nicht. Lesen Sie den Wert in jedem Callback, dann wirkt eine Änderung mit ros2 param set sofort. rqt_reconfigure zeigt alle Parameter als Schieberegler, so sehen Sie im Kontrollbild direkt, was eine andere Schwelle bewirkt. Gute Werte sichern Sie mit param dump in einer YAML-Datei und laden sie beim Start.
 
-    --{{1}}--
-Noch ein Werkzeug zum Prüfen kennen Sie schon: die fünf Fragen an jeden Treiber. Stellen Sie sie an jede Stufe, die Sie selbst schreiben. Wie lange rechnet sie? Bei zwanzig Bildern pro Sekunde bleiben knapp fünfzig Millisekunden je Bild, für die ganze Kette. Reicht sie den Header weiter? Liefert sie Pixel oder Meter, in welchem Frame? Ist ihr Ergebnis gemessen oder geschätzt? Ab der Segmentierung ist alles eine Schätzung, auch wenn es als Zahl sehr genau aussieht. Und wie unsicher ist es? Ein einziger Ausreißer verschiebt die Gerade um mehrere Zentimeter.
+### Automatisch bewerten
+
+```python
+import csv, time
+import cv2, numpy as np
+from spur import kette                    # Ihre Stufen 4–7 als eine Funktion: Graubild → (θ, d) oder None
+
+with open("testbilder/referenz.csv") as f:              # Spalten: bild, theta_rad, d_px
+    referenz = list(csv.DictReader(f))
+
+for z in referenz:
+    grau = cv2.imread("testbilder/" + z["bild"], cv2.IMREAD_GRAYSCALE)
+    t0 = time.perf_counter()
+    ergebnis = kette(grau)
+    ms = (time.perf_counter() - t0) * 1000
+    if ergebnis is None:
+        print(f"{z['bild']:20s} keine Linie")
+        continue
+    dth = np.degrees(ergebnis[0] - float(z["theta_rad"]))
+    dd = ergebnis[1] - float(z["d_px"])
+    print(f"{z['bild']:20s} Δθ = {dth:+5.1f}°  Δd = {dd:+5.1f} px  {ms:4.1f} ms")
+```
+
++ Metrik: $\Delta\theta$, $\Delta d$; Treffer z. B. $|\Delta d| < 4$ px (Draufsicht: 1 cm; im Rohbild hängt das von der Zeile ab) – dazu „keine Linie“ und Rechenzeit
++ nur für Linien fern von $\theta$ ≈ 0°/180°: dort kann dieselbe Gerade als $(\theta + 180°, -d)$ herauskommen
++ nach jeder Änderung alle Bilder – so fällt auf, wenn eine Verbesserung einen anderen Fall verschlechtert
+
+**Beispiel:** zwei Varianten an erzeugten Bildern; Metrik hier in Metern: seitlicher Abstand zur wahren Mittellinie, Treffer < 1 cm
+
+<!-- data-type="none" -->
+| 20 erzeugte Bilder je Fall, Fahrbahn −8° … 8° gedreht | A: Otsu + Opening | B: Canny + Closing 7 × 7 |
+| :---------------------- | :-----------------: | :-----------------: |
+| normal                  | 20 / 20 (0,1 mm)    | 19 / 20 (0,9 mm)    |
+| Licht 65 %              | 20 / 20 (0,1 mm)    | 20 / 20 (0,6 mm)    |
+| Streulicht + weicher Schatten | 13 / 20 (0,4 mm) | 20 / 20 (1,1 mm)    |
+| harter Schatten         | 16 / 20 (0,1 mm)    | 19 / 20 (0,9 mm)    |
+| Rechenzeit je Bild (Median, Laptop) | 2 ms    | 6 ms                |
+
+Treffer, in Klammern Median des Abstands · danach jeweils dieselben Stufen 6 und 7
+
++ keine Variante gewinnt überall – genau das sollen Ihre Testfälle zeigen
++ harter Schatten: B verschmilzt Haltelinie und Randlinie – die Metrik misst nur die Mittellinie und sieht es nicht, das Kontrollbild schon
++ 0,1 mm an erzeugten Bildern = Rechnung unter Idealbedingungen; am Roboter begrenzen Kalibrierung und $H$ (VL 06)
+
+![Zwei Kontrollbilder der Szene mit Streulicht: links Variante A, der helle Boden links ist eine große rote Fläche, die rechte Randlinie im Schatten nur teilweise erkannt; rechts Variante B, beide Randlinien und die Striche erkannt, die Haltelinie aber mit der rechten Randlinie zu einem roten Fleck verschmolzen; in beiden die gefundene Gerade weiß und die wahre Mittellinie gestrichelt](images/varianten_streulicht.png "Streulicht und Schatten: Kontrollbilder beider Varianten (erzeugte Darstellung).")
+
+    --{{0}}--
+Der letzte Schritt macht den Vergleich ehrlich. Ein Skript lädt jedes Testbild, ruft Ihre Kette auf und vergleicht mit der Referenz: Winkelfehler, Abstandsfehler, keine Linie gefunden, Rechenzeit. Lassen Sie es nach jeder Änderung laufen. So merken Sie, wenn eine Verbesserung bei Streulicht den Schatten-Fall verschlechtert. Wie das aussieht, zeigt unser Beispiel mit zwei Varianten an je zwanzig erzeugten Bildern. Bei normalem und schwachem Licht sind beide gut, der Schwellwert sogar genauer und schneller. Bei Streulicht findet er in sieben von zwanzig Bildern keine Mittellinie, die Kanten-Variante trifft immer. Bei hartem Schatten verbindet ihr Closing aber Haltelinie, Schattenkante und Randlinie zu einem Fleck. Die Metrik misst nur die Mittellinie und sieht davon nichts, das zeigt allein das Kontrollbild. Und eine Warnung zu den kleinen Zahlen: Ein Zehntel Millimeter an erzeugten Bildern sagt nur, dass die Rechnung selbst fast nichts verfälscht. Wie genau der Roboter die Linie findet, begrenzen Kalibrierung und Homographie.
 
 ## Zusammenfassung und Ausblick
 
@@ -2033,7 +2310,7 @@ flowchart LR
 | 4 Segmentieren | Schwellwert mit Otsu; Kanten mit Sobel und Canny | fest, adaptiv, HSV, lernbasiert |
 | 5 Bereinigen | Opening, Closing, Kerngröße | Median/Gauß vorab, Flächenfilter |
 | 6 Zerlegen und auswählen | Komponenten, Formmerkmale über die Hauptachse, eine Regel | Konturen, Sliding Window, Hough |
-| 7 Linienmodell | Ausgleichsgerade, Wirkung von Ausreißern | RANSAC, Hough-Gerade, Parabel, Tracking |
+| 7 Linienmodell | Gerade in Hesse-Form über die Hauptachse, Wirkung von Ausreißern | `polyfit`, RANSAC, Hough-Gerade, stückweise Geraden, Parabel, Tracking |
 | Prüfen | Kontrollbild, Testfälle, Kennzahl | – |
 
 **Das Wichtigste**
@@ -2043,11 +2320,11 @@ flowchart LR
 + `cv2.threshold` liefert zwei Werte; Schwellwert fragt nach Helligkeit, Kanten nach Unterschieden
 + Kerngröße: größer als die Störung, kleiner als Linienbreite bzw. Strichlücke
 + jedes Verfahren hat Stärken und Schwächen – entscheiden Sie mit Testfällen und Kennzahl
-+ Encoder, IMU, Kamera und LiDAR folgen demselben Grundschema; Encoder und IMU integrieren über die Zeit und driften, Kamera und LiDAR fassen über den Raum zusammen
++ Encoder, IMU, Kamera, LiDAR: ein Grundschema – Encoder/IMU integrieren über die Zeit (Drift), Kamera/LiDAR über den Raum
 + die fünf Treiberfragen sind das Prüfraster jeder eigenen Stufe: Rechenzeit, Stempel, Pixel oder Meter, gemessen oder geschätzt, Unsicherheit
 
     --{{0}}--
-Zurück zur Leitfrage. Die Helligkeit trennt Markierung und Boden, die Mittellinie erkennen wir an ihrer Form. Auf dem Weg dorthin haben wir für jede Pipeline-Stufe ein Verfahren genau durchgerechnet und weitere kennengelernt, dabei drei Operationsarten: Punktoperationen wie den Schwellwert, Nachbarschaftsoperationen wie Sobel und Opening und die globale Zerlegung in Komponenten. Aus diesen Bausteinen stellen Sie in den Praktika Ihre eigene Kette zusammen, und welche besser ist, entscheiden Testfälle. An jede Stufe, die Sie selbst schreiben, stellen Sie dabei dieselben fünf Fragen wie heute früh an den Kameratreiber.
+Zurück zur Leitfrage. Die Helligkeit trennt Markierung und Boden, die Mittellinie erkennen wir an ihrer Form. Auf dem Weg dorthin haben wir für jede Pipeline-Stufe ein Verfahren genau durchgerechnet und weitere kennengelernt, dabei drei Operationsarten: Punktoperationen wie den Schwellwert, Nachbarschaftsoperationen wie Sobel und Opening und die globale Zerlegung in Komponenten. Aus diesen Bausteinen stellen Sie in den Praktika Ihre eigene Kette zusammen, und welche besser ist, entscheiden Testfälle. An jede Stufe, die Sie selbst schreiben, stellen Sie dabei dieselben fünf Fragen wie zu Beginn an den Kameratreiber.
 
     {{1}}
 ************************************************************
@@ -2068,9 +2345,8 @@ Zurück zur Leitfrage. Die Helligkeit trennt Markierung und Boden, die Mittellin
 
 **Ausblick**
 
-+ **VL 06 morgen:** Stufen 2, 3 und 8 – Entzerren, Draufsicht, Lage in der Spur
-+ **Ü 4:** Bildknoten an Ihrer eigenen Aufnahme, Varianten selbst ausprobieren
-+ **P 2, P 3:** Bausteine, aus denen Sie Ihre eigene Bildkorrektur und Spurerkennung zusammenstellen
++ **VL 06:** Stufen 2, 3 und 8 – Entzerren, Draufsicht, Lage in der Spur
++ **Übung und Praktikum:** Bildknoten an Ihrer eigenen Aufnahme, Varianten ausprobieren, eigene Bildkorrektur und Spurerkennung zusammenstellen
 + **VL 08:** Objekterkennung, lernbasierte Verfahren
 + **VL 09:** RANSAC im Detail
 
@@ -2080,33 +2356,16 @@ Zurück zur Leitfrage. Die Helligkeit trennt Markierung und Boden, die Mittellin
 Vier Fälle zum Abschluss. Überlegen Sie für jeden, welches Werkzeug von heute hilft.
 
     --{{2}}--
-Staub verschwindet mit einem Opening oder über die Mindestfläche. Die Haltelinie als Randlinie: Da fehlt die Winkelprüfung. Bei Streulicht hilft nur, was lokal entscheidet, adaptiv oder über Kanten. Und den Reflex entlarvt die Breite. Morgen geht es um die Stufen zwei, drei und acht: Woher kommt ein Bild, in dem eine Länge überall gleich lang ist, und wie weit steht der Roboter neben der Spurmitte?
-
-<details>
-<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
-
-Ordnen Sie jedem Problem ein Werkzeug zu, das es behebt.
-
-<!-- data-randomize -->
-- [[Opening] [Winkel prüfen] [lokal segmentieren] [Breite prüfen]]
-- [   (X)          ( )               ( )                ( )       ]  Staubkörner als eigene Komponenten
-- [   ( )          (X)               ( )                ( )       ]  Haltelinie wird als Randlinie gemeldet
-- [   ( )          ( )               (X)                ( )       ]  bei Streulicht keine Mittellinie
-- [   ( )          ( )               ( )                (X)       ]  Reflex geht als Strich durch
-***
-Staub ist kleiner als der Kern, die Haltelinie liegt quer, Streulicht verlangt eine Entscheidung je Umgebung (adaptiv oder Kanten), ein Reflex ist breiter als jede Linie.
-***
-
-</details>
+Staub verschwindet mit einem Opening oder über die Mindestfläche. Die Haltelinie als Randlinie: Da fehlt die Winkelprüfung. Bei Streulicht hilft nur, was lokal entscheidet, adaptiv oder über Kanten. Und den Reflex entlarvt die Breite. In VL 06 geht es um die Stufen zwei, drei und acht: Woher kommt ein Bild, in dem eine Länge überall gleich lang ist, und wie weit steht der Roboter neben der Spurmitte?
 
 ## Aufgabe der Woche
 
-**Brücke über Weihnachten – zwei Varianten an Ihrer eigenen Aufnahme vergleichen (Ergebnis für Ü 4):**
+**Brücke über Weihnachten – zwei Varianten an Ihrer eigenen Aufnahme vergleichen (Ergebnis für die Übung):**
 
 1. Holen Sie Bilder aus Ihrer P-1-Aufnahme (`/camera/image_compressed`), darunter mindestens einen **selbst gewählten Testfall, den die Vorlesung nicht zeigt**.
 2. Entwerfen Sie zwei Varianten für die Stufen 4 bis 6; mindestens eine verwendet ein Verfahren aus einer Tabelle „Weitere Verfahren“.
 3. Wählen Sie alle Parameter (Schwellen, Kerngrößen, Merkmale) selbst und begründen Sie sie aus Ihren Bildern.
-4. Erzeugen Sie je Variante und Bild ein Kontrollbild, legen Sie eine Kennzahl fest und tragen Sie die Ergebnisse in eine Tabelle ein.
+4. Markieren Sie je Bild eine Referenz, bewerten Sie beide Varianten mit einem Testskript und einer Metrik und sehen Sie sich je Variante und Bild das Kontrollbild an.
 5. Selbstkontrolle auf der nächsten Folie bearbeiten.
 
 + Ihr Bild ist **keine** Draufsicht: Linien werden nach oben schmaler – woran das liegt, zeigt VL 06
@@ -2152,7 +2411,7 @@ Zwischen heute und Übung 4 liegen vier Wochen und Weihnachten. Entwerfen Sie de
 + [OpenCV: Morphological Transformations](https://docs.opencv.org/4.x/d9/d61/tutorial_py_morphological_ops.html)
 + [OpenCV: Structural Analysis – `connectedComponentsWithStats`](https://docs.opencv.org/4.x/d3/dc0/group__imgproc__shape.html)
 + [OpenCV: Changing Colorspaces](https://docs.opencv.org/4.x/df/d9d/tutorial_py_colorspaces.html)
-+ [NumPy: `polyfit`](https://numpy.org/doc/stable/reference/generated/numpy.polyfit.html)
++ [NumPy: `linalg.eigh`](https://numpy.org/doc/stable/reference/generated/numpy.linalg.eigh.html) · [NumPy: `polyfit`](https://numpy.org/doc/stable/reference/generated/numpy.polyfit.html)
 + [vision_opencv: `cv_bridge`](https://github.com/ros-perception/vision_opencv)
 
 ### Selbstkontrolle: Von der Maske zur Linie

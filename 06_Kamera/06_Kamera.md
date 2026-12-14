@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Claude.ai & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.4.0
+version:  0.4.2
 language: de
 narrator: Deutsch Female
 
@@ -80,11 +80,11 @@ Kurz zur Orientierung. Wir sind in Block 2, Termin 10 von 32. Sie schließen von
 ## Leitfrage: Wo steht der Roboter auf der Fahrbahn?
 
     --{{0}}--
-In P 3 soll Ihr TurtleBot eine einzige Zahl liefern: wie weit er neben der Mitte seiner Fahrspur steht. Gestern in VL 05 haben Sie in einer Draufsicht die Mittellinie gefunden. Die Kamera liefert aber keine Draufsicht. Messen Sie in diesem Kamerabild einmal die Spurbreite in Pixeln: Unten im Bild sind es fast sechshundert, oben nur gut hundertfünfzig. Und die rechte Randlinie ist gebogen, obwohl die Straße hier schnurgerade ist.
+Im Praktikum soll Ihr TurtleBot eine einzige Zahl liefern: wie weit er neben der Mitte seiner Fahrspur steht. In VL 05 haben Sie in einer Draufsicht die Mittellinie gefunden. Die Kamera liefert aber keine Draufsicht. Messen Sie in diesem Kamerabild einmal die Spurbreite in Pixeln: Unten im Bild sind es fast sechshundert, oben nur gut hundertzwanzig. Und die rechte Randlinie ist gebogen, obwohl die Straße hier schnurgerade ist.
 
 Kamerabild des TurtleBots, **gerades** Straßenstück:
 
-![Kamerabild einer geraden Fahrbahn mit weißer Randlinie rechts und gestrichelter Mittellinie, perspektivisch verjüngt; die Randlinie ist zum Bildrand hin gekrümmt](./images/fahrbahn_roh.png "Rohbild der Kamera — berechnet mit derselben Kamera wie in den Testdaten von P 2 und P 3. Die Straße ist gerade.")<!-- style="width: 50%;" -->
+![Kamerabild einer geraden Fahrbahn mit weißer Randlinie rechts und gestrichelter Mittellinie, perspektivisch verjüngt; die Randlinie ist zum Bildrand hin gekrümmt](./images/fahrbahn_roh.png "Rohbild der Kamera — berechnet mit derselben Kamera wie in den Testdaten des Praktikums. Die Straße ist gerade.")<!-- style="width: 50%;" -->
 
 **Frage an Sie:** Wie breit ist die Fahrspur in diesem Bild – und warum lässt sich das in Pixeln nicht beantworten?
 
@@ -106,10 +106,10 @@ Das Ziel von heute — Rohbild, entzerrt, Draufsicht:
 
 ****
 
-### Die Pipeline: gestern und heute
+### Die Pipeline: VL 05 und heute
 
     --{{0}}--
-Die Spurerkennung ist eine Kette von Stufen. Gestern in VL 05 ging es um die Mitte: Linie und Boden trennen, aufräumen, zerlegen, ein Linienmodell anpassen. Heute folgen die Stufen davor und dahinter: entzerren, in die Draufsicht umrechnen und am Ende die Lage in der Spur bestimmen. Je Stufe leiten wir ein Verfahren im Detail her und ordnen weitere nach Stärken und Schwächen ein. Daraus bauen Sie in P 2 und P 3 Ihre eigene Kette und begründen Ihre Wahl. Achten Sie auf die beiden Kästen: Gestern haben wir durchgehend in Pixeln gerechnet. Heute klären wir, was man über die Kamera wissen muss, um daraus Meter zu machen: die Verzeichnung, die Homographie und den Maßstab. Erst damit kann Stufe acht eine Lage in Metern ausgeben.
+Die Spurerkennung ist eine Kette von Stufen. In VL 05 ging es um die Mitte: Linie und Boden trennen, aufräumen, zerlegen, ein Linienmodell anpassen. Heute folgen die Stufen davor und dahinter: entzerren, in die Draufsicht umrechnen und am Ende die Lage in der Spur bestimmen. Je Stufe leiten wir ein Verfahren im Detail her und ordnen weitere nach Stärken und Schwächen ein. Daraus bauen Sie im Praktikum Ihre eigene Kette und begründen Ihre Wahl. Achten Sie auf die beiden Kästen: In VL 05 haben wir durchgehend in Pixeln gerechnet. Heute klären wir, was man über die Kamera wissen muss, um daraus Meter zu machen: die Verzeichnung, die Homographie und den Maßstab. Erst damit kann Stufe acht eine Lage in Metern ausgeben.
 
 ```mermaid @mermaid
 flowchart LR
@@ -144,9 +144,9 @@ flowchart LR
 
 + **heute** (orange): 2 Entzerren · 3 Ansicht · 8 Lage in der Spur
 + bis Stufe 7 in Pixeln; 2 + 3 liefern $K$, $D$, $H$ und Maßstab, damit Stufe 8 in Metern rechnet
-+ gestern in VL 05 (blau): 1, 4–7 und Prüfen
++ in VL 05 (blau): 1, 4–7 und Prüfen
 + je Stufe: ein Verfahren im Detail, weitere mit Stärken und Schwächen
-+ P 2 und P 3: Bausteine wählen, eigene Kette bauen, Wahl begründen
++ Praktikum: Bausteine wählen, eigene Kette bauen, Wahl begründen
 
 ## Das Lochkameramodell
 
@@ -169,13 +169,9 @@ Bevor wir in die Stufen einsteigen, brauchen wir ein Modell der Kamera; auf ihm 
 ### Vom 3D-Punkt zum Pixel
 
     --{{0}}--
-Ein Punkt im Abstand Z vor der Kamera, X nach rechts versetzt. Sein Strahl geht durch das Zentrum und trifft die Bildebene. Die beiden Dreiecke sind ähnlich, also verhält sich x zu f wie X zu Z. Daraus folgt sofort: Je weiter weg, desto näher an der Bildmitte. Lässt man f weg, bleiben die normierten Koordinaten, die Lage auf einer gedachten Bildebene im Abstand eins; sie brauchen wir gleich bei der Verzeichnung. Und alle Punkte auf demselben Strahl landen auf demselben Bildpunkt. Ein einzelnes Bild verrät deshalb nicht, ob ein Objekt klein und nah oder groß und fern ist.
+Ein Punkt im Abstand Z vor der Kamera, X nach rechts versetzt. Sein Strahl geht durch das Zentrum und trifft die Bildebene. Die beiden Dreiecke sind ähnlich, also verhält sich x zu f wie X zu Z. Daraus folgt sofort: Je weiter weg, desto näher an der Bildmitte. Die echte Bildebene liegt hinter dem Loch, das Bild steht dort Kopf; wir denken sie uns spiegelbildlich vor das Zentrum, dann entfällt das Minuszeichen. Lässt man f weg, bleiben die normierten Koordinaten, die Lage auf einer gedachten Bildebene im Abstand eins; sie brauchen wir gleich bei der Verzeichnung. Und alle Punkte auf demselben Strahl landen auf demselben Bildpunkt. Ein einzelnes Bild verrät deshalb nicht, ob ein Objekt klein und nah oder groß und fern ist.
 
-<div style="max-width: 520px; margin: auto;">
-
-@Wikimedia.embed(File:Pinhole.svg)
-
-</div>
+![Lochkamera im Schnitt durch die X-Z-Ebene: vom Zentrum läuft die optische Achse Z nach rechts, die Achse X nach oben; im Abstand f vor dem Zentrum steht die Bildebene; ein Strahl vom Zentrum zum Punkt P mit den Koordinaten X und Z schneidet die Bildebene bei x; derselbe Strahl verlängert trifft den Punkt 2P = (2X, 2Z), der auf denselben Bildpunkt fällt; dazu die Beziehung der ähnlichen Dreiecke x durch f gleich X durch Z](images/lochkamera_seite.png "Schnitt in der X-Z-Ebene (X zeigt in der Kamera nach rechts): Bildebene gedacht vor dem Zentrum; für Y und y gilt dasselbe.")
 
 $$
 x = f \cdot \frac{X}{Z}, \qquad y = f \cdot \frac{Y}{Z}, \qquad x_n = \frac{X}{Z},\ y_n = \frac{Y}{Z}\ \text{(normiert)}
@@ -192,34 +188,87 @@ Das hat eine Folge, die wir gleich nutzen: Wenn wir zusätzlich wissen, dass ein
 
 ### Die Kamera-Matrix K
 
-    --{{0}}--
-Im Bild rechnen wir nicht in Millimetern, sondern in Pixeln, und der Ursprung liegt oben links, nicht in der Mitte. Beides fasst die Kamera-Matrix K zusammen: Sie rechnet mit der Brennweite in Pixeln um und schiebt den Ursprung zum Hauptpunkt, dort, wo die optische Achse das Bild trifft. Mit homogenen Koordinaten aus VL 03 wird daraus eine einzige Matrixmultiplikation; am Ende teilt man durch die dritte Komponente, und die ist die Tiefe Z. Zur Größenordnung: Die Raspberry-Pi-Kamera hat drei Millimeter Brennweite, ein Pixel ist bei 640 mal 480 knapp sechs Mikrometer breit. Das ergibt etwa 530 Pixel.
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
+
+<div style="flex: 1; min-width: 300px;">
+
+**Schritt 1 – Lochkamera:** Punkt auf den Sensor, in mm, Ursprung optische Achse
 
 $$
-\lambda \begin{bmatrix} u \\ v \\ 1 \end{bmatrix}
-= K \begin{bmatrix} X \\ Y \\ Z \end{bmatrix},
-\qquad
-K = \begin{bmatrix} f_x & 0 & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{bmatrix},
-\qquad
-\lambda = Z:\ u = f_x \frac{X}{Z} + c_x,\ v = f_y \frac{Y}{Z} + c_y
+x = f\,\frac{X}{Z}, \qquad y = f\,\frac{Y}{Z}
 $$
+
+**Schritt 2 – ins Pixelraster:** durch die Pixelgröße $s$ teilen, Ursprung nach oben links schieben
+
+$$
+u = \frac{x}{s} + c_x, \qquad v = \frac{y}{s} + c_y
+$$
+
+**Zusammen** mit der Brennweite in Pixeln $f_x = f/s$:
+
+$$
+u = f_x\,\frac{X}{Z} + c_x, \qquad v = f_y\,\frac{Y}{Z} + c_y
+$$
+
+</div>
+
+<div style="flex: 1; min-width: 300px;">
+
+![Pixelraster 640 mal 480 mit zwei Koordinatensystemen: blau u und v in Pixeln mit Ursprung oben links, orange x und y in Millimetern mit Ursprung im Hauptpunkt bei Spalte 318 und Zeile 243; ein Bildpunkt liegt 0,61 Millimeter rechts des Hauptpunkts, das sind 106 Pixel, also Spalte 424](images/kameramatrix_ursprung.png "Zwei Ursprünge: Sensor in mm am Hauptpunkt, Bild in Pixeln oben links (Testkamera).")
+
+</div>
+
+</section>
 
 <!-- data-type="none" -->
 | Parameter  | Bedeutung                                         | Plausibel, wenn …                     |
 | ---------- | ------------------------------------------------- | ------------------------------------- |
-| $f_x, f_y$ | Brennweite in Pixeln                              | fast gleich groß (quadratische Pixel) |
+| $f_x, f_y$ | Brennweite in Pixeln: Optik und Pixelraster in einer Zahl | fast gleich groß (quadratische Pixel) |
 | $c_x, c_y$ | Hauptpunkt: wo die optische Achse das Bild trifft | nahe der Bildmitte, selten genau dort |
 
 **Brennweite in Pixeln:** Raspberry-Pi-Kamera v2, $f = 3{,}04$ mm, Pixel bei 640 × 480 ≈ $5{,}7\ \mu\text{m}$ → $f_x \approx 530$ px
+
+    {{1}}
+************************************************************
+
+**Als Matrix:** erst linear multiplizieren, dann durch die dritte Komponente teilen (homogen, VL 03)
+
+$$
+K \begin{bmatrix} X \\ Y \\ Z \end{bmatrix}
+= \begin{bmatrix} f_x & 0 & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{bmatrix}
+\begin{bmatrix} X \\ Y \\ Z \end{bmatrix}
+= \begin{bmatrix} f_x X + c_x Z \\ f_y Y + c_y Z \\ Z \end{bmatrix}
+\;\xrightarrow{\;:\,Z\;}\;
+\begin{bmatrix} u \\ v \\ 1 \end{bmatrix}
+$$
+
++ kurz: $\lambda\,(u, v, 1)^\top = K\,(X, Y, Z)^\top$ mit $\lambda = Z$ – beim Teilen geht die Tiefe verloren
++ lohnt sich, weil sich Matrizen verketten: mit der Pose der Kamera wird daraus die Homographie $H$ (Stufe 3)
+
+************************************************************
+
+    {{2}}
+************************************************************
 
 **Testkamera:** $f_x = f_y = 530$, $c_x = 318$, $c_y = 243$. Der Punkt $(0{,}1;\ 0{,}05;\ 0{,}5)$ m landet in Spalte $u = 424$.
 
 **Frage an Sie:** In welcher Spalte landet der Punkt $(0{,}2;\ 0{,}1;\ 1{,}0)$ m?
 
+************************************************************
+
+    --{{0}}--
+Die Lochkamera liefert einen Punkt auf dem Sensor, in Millimetern und gemessen ab der optischen Achse. Ein Bild zählt aber in Pixeln, und zwar ab der Ecke oben links. Zwei Schritte machen daraus Pixelkoordinaten. Erstens teilen wir durch die Größe eines Pixels. Zweitens schieben wir den Ursprung: Die optische Achse trifft das Bild im Hauptpunkt c x, c y, also addieren wir ihn. In der Skizze liegt ein Punkt 0,61 Millimeter rechts der Achse. Bei knapp sechs Mikrometern je Pixel sind das 106 Pixel, plus 318 ergibt Spalte 424. Fasst man Brennweite und Pixelgröße zusammen, entsteht die Brennweite in Pixeln, f x. Bei der Raspberry-Pi-Kamera sind das drei Millimeter durch knapp sechs Mikrometer, etwa 530 Pixel. Dass v nach unten wächst, passt übrigens: Im Kamera-System zeigt Y nach unten.
+
     --{{1}}--
+Dieselbe Rechnung lässt sich als Matrix schreiben. Das Teilen durch Z ist nicht linear, deshalb rechnen wir wie in VL 03 homogen: K mal dem Punkt ergibt einen Vektor, dessen dritte Komponente die Tiefe Z ist. Teilen wir durch sie, stehen u, v und eins da. Das Lambda in der kurzen Schreibweise ist also einfach Z. Genau beim Teilen geht die Tiefe verloren. Die Matrixform lohnt sich, weil man sie mit der Drehung und Verschiebung der Kamera verketten kann; daraus wird gleich die Homographie für die Draufsicht.
+
+    --{{2}}--
+Jetzt mit Zahlen. Die Testkamera hat 530 Pixel Brennweite und den Hauptpunkt 318, 243. Der Punkt mit X gleich 0,1 und Z gleich 0,5 landet in Spalte 424. Und wo landet der Punkt, der in jeder Richtung doppelt so weit weg ist?
+
+    --{{3}}--
 Wieder in Spalte 424. Der Punkt liegt auf demselben Sehstrahl, X durch Z ist unverändert. Genau das meint der Satz: Die Tiefe geht verloren.
 
-{{1}}
+{{3}}
 ****
 
 $u = 530 \cdot \dfrac{0{,}2}{1{,}0} + 318 = 424$ — gleicher Sehstrahl, gleiches Pixel
@@ -273,7 +322,7 @@ $u = 530 \cdot 0{,}1 / 0{,}5 + 318 = 106 + 318 = 424$. Für die Zeile gilt entsp
 ## Reale Linsen: Verzeichnung
 
     --{{0}}--
-Damit beginnt Stufe 2, das Entzerren. Echte Kameras haben kein Loch, sondern eine Linse. Sie sammelt mehr Licht, verbiegt dafür aber die Strahlen, besonders weit außen. Links sehen Sie ein Schachbrett, wie es die Kamera aufnimmt: Die Linien sind tonnenförmig nach außen gewölbt. Rechts dasselbe Bild nach der Entzerrung. Die radiale Verzeichnung verschiebt jeden Punkt abhängig von seinem Abstand zur Bildmitte. Bei der Testkamera ist der Faktor in der Ecke des aufgenommenen Bilds etwa 0,83: Ein Punkt erscheint dort um rund siebzehn Prozent, etwa achtzig Pixel, zur Mitte verschoben. In der Bildmitte ist der Faktor eins. Beachten Sie, dass r in der Formel der Radius des unverzerrten Punkts ist, nicht der des Pixels im Rohbild. Dazu kommt eine kleine tangentiale Verzeichnung, wenn Linse und Sensor nicht genau parallel sitzen. OpenCV und ROS fassen alles im Modell plumb_bob zusammen. Ein negatives k1 staucht den Rand, das Bild wirkt tonnenförmig, typisch für Weitwinkel. Ein positives k1 dehnt ihn, kissenförmig.
+Damit beginnt Stufe 2, das Entzerren. Echte Kameras haben kein Loch, sondern eine Linse. Sie sammelt mehr Licht, verbiegt dafür aber die Strahlen, besonders weit außen. Links sehen Sie ein Schachbrett, wie es die Kamera aufnimmt: Die Linien sind tonnenförmig gewölbt. Rechts dasselbe Bild nach der Entzerrung. Ein negatives k1 staucht den Rand, das Bild wirkt tonnenförmig, typisch für Weitwinkel. Ein positives k1 dehnt ihn, kissenförmig. Was k1 genau ist und wie das Modell rechnet, zeigt die nächste Folie.
 
 ```mermaid @mermaid
 flowchart LR
@@ -298,25 +347,100 @@ flowchart LR
   style E fill:#ffa600,stroke:#b37400,color:#000
 ```
 
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 2:** gerade Kanten bleiben gerade
+
++ Eingang: Rohbild → Ausgang: entzerrtes Bild, mit $K$ und $D$ aus der Kalibrierung
++ gut, wenn: Reprojektionsfehler einige Zehntel Pixel, Kanten am Bildrand gerade
+
+</div>
+
 ![Links ein Schachbrett mit nach außen gewölbten Linien, rechts dasselbe Schachbrett mit geraden Linien](./images/verzeichnung.png "Tonnenförmige Verzeichnung ($k_1 < 0$) und ihre Korrektur")
 
-$$
-x_\text{n,verzerrt} = x_n \,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6), \qquad r^2 = x_n^2 + y_n^2 \quad \text{(ebenso } y_n\text{)}
-$$
-
-+ Testkamera ($k_1 = -0{,}28$, $k_2 = 0{,}09$), Ecke des Rohbilds: unverzerrt $r^2 \approx 0{,}83$ → Faktor $1 - 0{,}28 \cdot 0{,}828 + 0{,}09 \cdot 0{,}686 \approx 0{,}83$ (−17 %, ≈ 80 px)
-+ Bildmitte: $r \approx 0$ → Faktor 1
-+ tangential ($p_1, p_2$): Linse und Sensor nicht genau parallel
-
-$$
-D = (k_1,\ k_2,\ p_1,\ p_2,\ k_3) \qquad \text{Modell } \texttt{plumb\_bob}
-$$
++ Linse statt Loch: mehr Licht, aber die Strahlen werden verbogen – außen am stärksten
++ gerade Kanten erscheinen gekrümmt; die Kalibrierung misst, wie stark → Parameter $D$
 
 <!-- data-type="none" -->
 | Vorzeichen von $k_1$ | Verzeichnung                            | Typisch für                                   |
 | :------------------- | :-------------------------------------- | :-------------------------------------------- |
 | $k_1 < 0$            | **tonnenförmig** — Rand wird gestaucht  | Weitwinkel, z.B. die Kamera unserer Testdaten |
 | $k_1 > 0$            | **kissenförmig** — Rand wird gedehnt    | Teleobjektive                                 |
+
+### Das Verzeichnungsmodell
+
+```mermaid @mermaid
+flowchart LR
+  P["3D-Punkt<br/>(X, Y, Z)"] -->|": Z"| N["ideal, normiert<br/>(x<sub>n</sub>, y<sub>n</sub>)"]
+  N -->|"Verzeichnung D"| V["verzerrt, normiert<br/>(x<sub>v</sub>, y<sub>v</sub>)"]
+  V -->|"K"| U["Pixel (u, v)<br/>im Rohbild"]
+  style V fill:#ffa600,stroke:#b37400,color:#000
+```
+
++ die Verzeichnung greift **zwischen** „$: Z$“ und $K$ an – auf normierten Koordinaten (ohne Einheit, Hauptpunkt = 0)
++ ohne Linsenfehler: $(x_v, y_v) = (x_n, y_n)$ – die reine Lochkamera
++ das Modell beschreibt, was die Linse tut: **ideal → verzerrt**
+
+    --{{0}}--
+Wo genau sitzt die Verzeichnung? Erinnern Sie sich an die Kette der Lochkamera: Den 3D-Punkt teilen wir durch Z und erhalten normierte Koordinaten, ohne Einheit, mit dem Hauptpunkt als Ursprung. Dann macht K daraus Pixel. Die Linse schiebt sich genau dazwischen: Sie nimmt den idealen Punkt x n, y n und verschiebt ihn zu x v, y v, v wie verzerrt. Erst dieser verschobene Punkt landet über K im Rohbild. Weil das auf normierten Koordinaten passiert, hängen die Parameter nicht von der Auflösung ab. Und merken Sie sich die Richtung: Das Modell rechnet von ideal nach verzerrt, so wie das Licht durch die Linse läuft.
+
+{{1}}
+****
+
+![Zwei Gitterbilder über dem Pixelraster der Testkamera; grau ein ideales, gerades Gitter, blau dasselbe Gitter nach der Verzeichnung, orange Pfeile von idealen zu verzerrten Punkten, gestrichelt der Rand des Rohbilds 640 mal 480. Links radial: das Gitter wölbt sich tonnenförmig, alle Pfeile zeigen zum Hauptpunkt und werden nach außen länger, Gitterpunkte außerhalb des Rohbildrands werden ins Bild gezogen. Rechts tangential mit nur p1, stark übertrieben: alle Pfeile zeigen nach unten, außen länger; oben wird das Gitter zusammengeschoben, unten auseinandergezogen.](./images/verzeichnung_modell.png "Ein gerades Gitter nach radialer und tangentialer Verzeichnung (erzeugte Darstellung).")
+
+**Das Modell** – radialer Faktor mal $x_n$, plus tangentialer Summand:
+
+$$
+\begin{aligned}
+x_v &= \underbrace{x_n\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6)}_{\text{radial}} + \underbrace{2p_1 x_n y_n + p_2\,(r^2 + 2x_n^2)}_{\text{tangential}} \\[4pt]
+y_v &= \underbrace{y_n\,(1 + k_1 r^2 + k_2 r^4 + k_3 r^6)}_{\text{radial}} + \underbrace{2p_2 x_n y_n + p_1\,(r^2 + 2y_n^2)}_{\text{tangential}}
+\end{aligned}
+\qquad r^2 = x_n^2 + y_n^2
+$$
+
++ **radial** ($k_1, k_2, k_3$) – **symmetrisch:** Verschiebung hängt nur von $r$ ab, zur Mitte ($k_1 < 0$, tonnenförmig) oder nach außen
++ **tangential** ($p_1, p_2$, genauer: dezentrierend) – **unsymmetrisch:** Linse verkippt oder versetzt → alles rückt in eine Vorzugsrichtung, außen mehr
++ alle fünf zusammen: $D = (k_1,\ k_2,\ p_1,\ p_2,\ k_3)$, Modell `plumb_bob`
+
+****
+
+    --{{1}}--
+Links sehen Sie, was der radiale Teil macht. Grau ist ein gerades Gitter, wie es die ideale Lochkamera zeigen würde, blau dasselbe Gitter im Rohbild. In der Formel ist das der erste Block: x n mal einem Faktor, der nur vom Abstand zum Hauptpunkt abhängt, nicht von der Richtung. Deshalb ist das Bild symmetrisch: Alle Pfeile zeigen zur Mitte, bei unserer Testkamera, weil k1 negativ ist, und das Gitter wölbt sich tonnenförmig. Nur die Linien durch den Hauptpunkt bleiben gerade. Weil der Faktor mit r Quadrat, r hoch vier und r hoch sechs wächst, sind die Pfeile in der Mitte fast null und außen lang. Und achten Sie auf die Ecken: Gitterpunkte, die ideal außerhalb des gestrichelten Rahmens lägen, werden ins Rohbild hineingezogen. Rechts der zweite Block, alles mit p1 und p2, hier stark übertrieben und nur mit p1. Er wird addiert und entsteht, wenn die Linse nicht genau zentriert und parallel vor dem Sensor sitzt. Der Name tangential ist historisch; treffender ist dezentrierend. Vergleichen Sie die Pfeile: Links zeigen alle zur Mitte, symmetrisch. Rechts zeigen alle ungefähr in dieselbe Richtung, nach unten, außen länger. Oben heißt das: nach innen, unten: nach außen. Das Gitter wird also nicht zur Mitte gezogen, es rutscht als Ganzes nach unten, oben zusammengeschoben, unten auseinandergezogen, als läge ein schwaches Prisma vor der Linse. Zusammen sind das die fünf Zahlen in D, in der Reihenfolge k1, k2, p1, p2, k3. OpenCV und ROS nennen dieses Modell plumb bob.
+
+{{2}}
+****
+
+**Beispiel Testkamera** ($f_x = 530$, $c_x = 318$, $k_1 = -0{,}28$, $k_2 = 0{,}09$, Rest 0), idealer Punkt $x_n = 0{,}5$, $y_n = 0{,}3$:
+
+<!-- data-type="none" -->
+| Schritt          | Rechnung                                              | Ergebnis                      |
+| :--------------- | :---------------------------------------------------- | :---------------------------- |
+| Radius           | $r^2 = 0{,}5^2 + 0{,}3^2$                             | $0{,}34$                      |
+| Faktor           | $1 - 0{,}28 \cdot 0{,}34 + 0{,}09 \cdot 0{,}34^2$     | $0{,}915$                     |
+| verzerrt         | $x_v = 0{,}5 \cdot 0{,}915$                           | $0{,}458$                     |
+| Pixel ideal      | $u = 530 \cdot 0{,}5 + 318$                           | $583$                         |
+| Pixel im Rohbild | $u = 530 \cdot 0{,}458 + 318$                         | $\approx 560$ – 22 px zur Mitte |
+
+****
+
+    --{{2}}--
+Ein Zahlenbeispiel in Modellrichtung. Der ideale Punkt hat r Quadrat null Komma drei vier. Eingesetzt gibt das den Faktor null Komma neun eins fünf: Der Punkt rückt um gut acht Prozent zur Mitte. In Pixeln landet er nicht bei fünfhundertdreiundachtzig, wie die Lochkamera sagt, sondern bei etwa fünfhundertsechzig. Diese Richtung ist einfach: einsetzen, ausrechnen, fertig.
+
+{{3}}
+****
+
+**Und umgekehrt?** Gegeben ein Pixel im Rohbild, gesucht der ideale Punkt:
+
++ $x_v = x_n\,(1 + k_1 r^2 + \dots)$ mit $r$ aus dem **gesuchten** $x_n, y_n$ → im Allgemeinen keine geschlossene Lösung
++ nur iterativ: schätzen, vorwärts einsetzen, korrigieren – `cv2.undistortPoints`
++ Ecke des Rohbilds $(0, 0)$ → ideal bei $(-65, -50)$ px, also außerhalb des Bilds; $r^2 \approx 0{,}83$, Faktor $0{,}83$, Versatz ≈ 82 px
++ → ein ganzes Bild entzerrt man deshalb **vom idealen Zielpixel aus** in Modellrichtung („Bilder entzerren“)
+
+****
+
+    --{{3}}--
+Jetzt die Frage, die beim Entzerren wirklich ansteht: Ich habe ein Pixel im Rohbild und will wissen, wo es ideal läge. Dafür müsste ich die Formel nach x n auflösen. Das geht nicht, denn r hängt selbst vom Gesuchten ab, und es entsteht ein Polynom siebten Grades. Man kann nur iterativ rechnen: schätzen, einsetzen, korrigieren, bis es passt. Das macht cv2.undistortPoints. Für die Ecke des Rohbilds ergibt sich ein idealer Punkt fünfundsechzig Pixel links und fünfzig Pixel oberhalb des Bildrands, gut achtzig Pixel entfernt. Für ein ganzes Bild mit dreihunderttausend Pixeln wäre diese Iteration teuer. Deshalb dreht man beim Entzerren den Spieß um: Man geht vom idealen Zielpixel aus und rechnet in Modellrichtung, wo es im Rohbild liegt. Das sehen wir gleich bei „Bilder entzerren“.
 
 <details>
 <summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
@@ -335,7 +459,7 @@ Der Faktor $1 + k_1 r^2 + \dots$ ist in der Mitte fast 1. Deshalb prüfen Sie ei
 ### Verzeichnung nachrechnen
 
     --{{0}}--
-Zum Nachrechnen im Selbststudium. Der Code geht rückwärts wie beim Entzerren: Er sucht zu einem Pixel des Rohbilds den unverzerrten Punkt und wertet dort den radialen Faktor aus. Die Zahlen sind dieselben wie auf der Folie davor.
+Zum Nachrechnen im Selbststudium. Der Code geht den schweren Weg, die Umkehrung: Er sucht zu einem Pixel des Rohbilds iterativ den idealen Punkt und wertet dort den radialen Faktor aus. Die Zahlen für die Ecke sind dieselben wie auf der Folie davor.
 
 ```python verzeichnung.py
 import numpy as np
@@ -347,9 +471,9 @@ k1, k2 = D[0], D[1]
 
 for name, (u, v) in {"Ecke oben links": (0, 0), "rechts mittig": (639, 243),
                      "unten mittig": (318, 479), "Bildmitte": (318, 243)}.items():
-    # rückwärts wie beim Entzerren: vom Rohbild-Pixel zum idealen (unverzerrten) Punkt, normiert
+    # Umkehrung, iterativ: vom Rohbild-Pixel zum idealen (unverzerrten) Punkt, normiert
     x, y = cv2.undistortPoints(np.array([[[u, v]]], np.float64), K, D)[0, 0]
-    r2 = x**2 + y**2                                   # r = Radius des unverzerrten Punkts
+    r2 = x**2 + y**2                                   # r = Radius des idealen Punkts
     faktor = 1 + k1 * r2 + k2 * r2**2                  # radialer Anteil
     u_ideal, v_ideal = K[0, 0] * x + K[0, 2], K[1, 1] * y + K[1, 2]
     versatz = np.hypot(u_ideal - u, v_ideal - v)
@@ -391,7 +515,7 @@ flowchart LR
 ```
 
     --{{1}}--
-Den Code dazu schreiben Sie in Ü 4 an vorgegebenen Bildern selbst. Hier zählt das Ergebnis. Mit dreißig Kalibrierbildern der Testkamera liegt der Reprojektionsfehler bei drei Zehnteln eines Pixels, und K trifft die wahren Werte bis auf wenige Promille. Am Roboter nimmt Ihnen das Werkzeug cameracalibrator die Schleife ab: Es zeigt das Kamerabild live, sammelt selbst geeignete Lagen und speichert das Ergebnis.
+Den Code dazu schreiben Sie in der Übung an vorgegebenen Bildern selbst. Hier zählt das Ergebnis. Mit dreißig Kalibrierbildern der Testkamera liegt der Reprojektionsfehler bei drei Zehnteln eines Pixels, und K trifft die wahren Werte bis auf wenige Promille. Am Roboter nimmt Ihnen das Werkzeug cameracalibrator die Schleife ab: Es zeigt das Kamerabild live, sammelt selbst geeignete Lagen und speichert das Ergebnis.
 
 {{1}}
 ****
@@ -408,14 +532,14 @@ D = [-0.281  0.097  0.001 -0.    -0.012]
 ```
 
 + am Roboter: `cameracalibrator` (Paket `camera_calibration`) — Live-Bild, Balken `X`, `Y`, `Size`, `Skew`, dann **CALIBRATE** und **SAVE**
-+ Code und Bedienung: Ü 4
++ Code und Bedienung: in der Übung
 
 ****
 
 ### Das Ergebnis lesen: ost.yaml
 
     --{{0}}--
-Das Ergebnis landet in einer kleinen Textdatei. Sie stammt hier aus einem eigenen Lauf mit anderen Bildern derselben Testkamera, deshalb weichen die Werte etwas von calibrateCamera ab, beim Hauptpunkt um gut ein halbes Pixel. Zwei Einträge brauchen Sie: die Kamera-Matrix und die Verzerrungskoeffizienten. cameracalibrator schätzt k1, k2, p1 und p2 und hält k3 standardmäßig bei null fest; für normale Objektive genügt das. Daneben steht eine Projektionsmatrix P, die oft verwirrt. Sie gehört zu einem entzerrten Bild, das zusätzlich beschnitten und neu skaliert wurde. Das ROS-Paket image_proc entzerrt mit dieser Matrix. Wer wie heute selbst entzerrt und dabei K als neue Kamera-Matrix angibt, rechnet mit K weiter und lässt P liegen.
+Das Ergebnis landet in einer kleinen Textdatei. Sie stammt hier aus einem eigenen Lauf mit anderen Bildern derselben Testkamera, deshalb weichen die Werte etwas von calibrateCamera ab, beim Hauptpunkt um gut ein halbes Pixel. Zwei Einträge brauchen Sie: die Kamera-Matrix und die Verzerrungskoeffizienten. cameracalibrator schätzt k1, k2, p1 und p2 und hält k3 standardmäßig bei null fest; für normale Objektive genügt das. Daneben steht eine Projektionsmatrix P, die oft verwirrt. Sie gehört zu einem entzerrten Bild, das zusätzlich beschnitten und neu skaliert wurde. Das ROS-Paket image_proc entzerrt mit dieser Matrix. Wer wie heute selbst entzerrt und dabei K als neue Kamera-Matrix angibt, rechnet mit K weiter und lässt P liegen. Und der Dateiname? ost ist ein historischer Name, das Werkzeug schreibt immer diese Datei. Welche Kalibrierung zu welcher Kamera gehört, entscheidet der Treiber: Er hat einen Parameter camera name und sucht standardmäßig im Ordner punkt ros, camera info, nach einer Datei mit genau diesem Namen. Also umbenennen und dorthin kopieren. Bequemer ist der Knopf COMMIT im cameracalibrator, solange der Treiber läuft: Dann schreibt der Treiber die Datei selbst an die richtige Stelle. Und jede Kamera braucht ihren eigenen Namen, sonst lesen baugleiche Roboter dieselbe Kalibrierung.
 
 `cameracalibrator` schreibt (eigener Lauf, gekürzt):
 
@@ -440,6 +564,9 @@ projection_matrix:        # P – gehört zum beschnittenen Bild von image_proc,
 + $P$: beschnittenes, neu skaliertes Zielbild → $f_x, f_y$ weichen deutlich von $K$ ab
 + $K$ und $P$ nicht mischen — sonst stimmt der Maßstab nicht
 + in ROS 2: `sensor_msgs/msg/CameraInfo`, Felder `k`, `d`, `p`
++ Name `ost` ist historisch – das Werkzeug schreibt immer `ost.yaml`; für den Treiber umbenennen
++ Zuordnung: Treiber (`camera_info_manager`) lädt `~/.ros/camera_info/<camera_name>.yaml` oder `camera_info_url`
++ einfacher: im `cameracalibrator` **COMMIT** statt SAVE – der Treiber schreibt die Datei selbst
 
 <details>
 <summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
@@ -458,19 +585,40 @@ $k_1 = -0{,}28 < 0$: tonnenförmig, typisch für Weitwinkel-Objektive. Die `proj
 
 ## Bilder entzerren
 
-    --{{0}}--
-Jetzt wollen wir mit K und D ein ganzes Bild gerade rücken. Der Trick ist, rückwärts zu denken: Für jedes Pixel des geraden Zielbilds fragen wir, wo es im verzerrten Rohbild liegt, und holen den Grauwert von dort. Diese Frage hängt nur von K und D ab, nicht vom Bildinhalt. Also berechnen wir die Antwort einmal und schlagen sie dann für jedes Bild nur noch nach. Rückwärts ist es auch einfacher als vorwärts: Vorwärts müssten wir die Verzeichnung umkehren, und dafür gibt es keine Formel, nur eine iterative Näherung. Rückwärts wenden wir die Formel einfach an, und jedes Zielpixel bekommt genau einen Wert. Die Tabelle spart Zeit: cv2.undistort rechnet die Zuordnung bei jedem Bild neu und braucht deutlich länger, je nach Rechner zwei- bis sechsmal so lange. Die Laborkamera liefert etwa zwanzig Bilder pro Sekunde, gemessen 20,5; der ganzen Kette bleiben also knapp fünfzig Millisekunden je Bild.
+**Vom Zielbild aus denken:** für jedes Pixel des geraden Zielbilds den Grauwert im Rohbild suchen
 
-**Rückwärts denken:** je Zielpixel $(u, v)$ die Stelle $(u', v')$ im Rohbild bestimmen, Grauwert interpolieren
+![Vier Bilder im Uhrzeigersinn. Oben links das leere Zielbild mit einem regelmäßigen Raster blauer Punkte, ein Punkt bei 583, 402 orange markiert, Grauwert gleich Fragezeichen. Oben rechts das verzerrte Rohbild der Fahrbahn mit denselben Rasterpunkten nach der Umrechnung mit K invers, D und K: das Raster ist tonnenförmig zur Mitte gezogen, der orange Punkt liegt bei 560,5 und 388,5. Unten rechts ein vergrößerter Ausschnitt des Rohbilds um diese Stelle: sie liegt zwischen vier Pixeln mit den Grauwerten 13, 15, 12 und 13, gewichtet gemittelt ergibt sich 13. Unten links das entzerrte Bild, die Linien sind gerade, das Zielpixel 583, 402 trägt den Grauwert 13.](./images/entzerren_idee.png "Entzerren vom Zielbild aus: für jedes Zielpixel die Stelle im Rohbild suchen und den Grauwert holen (Testkamera, erzeugte Darstellung).")
+
+    --{{0}}--
+Jetzt wollen wir mit K und D ein ganzes Bild gerade rücken. Der Trick ist, vom Zielbild aus zu denken. Oben links das Zielbild, noch leer. Seine Pixel stehen fest, ein ganz normales Raster; gesucht ist nur, welcher Grauwert in jedes Pixel gehört. Nehmen wir das orange Pixel bei fünfhundertdreiundachtzig, vierhundertzwei. Mit K invers wird daraus der Sehstrahl, D knickt ihn so, wie die Linse es tut, und K zeigt, wo er im Rohbild ankommt: bei fünfhundertsechzig Komma fünf, dreihundertachtundachtzig Komma fünf. Oben rechts sehen Sie das für alle Rasterpunkte: Im Rohbild liegen sie tonnenförmig, genau wie die Verzeichnung. Die Stelle fällt fast nie genau auf ein Pixel, sondern zwischen vier. Unten rechts wird deshalb gemittelt, gewichtet nach dem Abstand, hier ergibt das dreizehn. Diesen Wert tragen wir ins Zielpixel ein, unten links. Das Ganze für alle dreihunderttausend Pixel, und die Linien sind gerade. Wir rechnen also nie vom Rohbild ins Zielbild, sondern immer vom Ziel aus zurück, und dafür reicht die Modellrichtung von D.
+
+{{1}}
+****
 
 ```mermaid @mermaid
 flowchart LR
-    Z["Pixel (u, v)<br/>im Zielbild"] -->|"K⁻¹"| N["normierte<br/>Koordinaten (x, y)"]
-    N -->|"Verzeichnung mit D<br/>anwenden"| NV["verzerrte<br/>Koordinaten"]
+    Z["Pixel (u, v)<br/>im Zielbild"] -->|"K⁻¹"| N["ideal, normiert<br/>(x<sub>n</sub>, y<sub>n</sub>)"]
+    N -->|"Verzeichnung D<br/>(Modellrichtung)"| NV["verzerrt, normiert<br/>(x<sub>v</sub>, y<sub>v</sub>)"]
     NV -->|"K"| Q["Stelle (u′, v′)<br/>im Rohbild"]
 ```
 
-Zuordnung hängt **nur von $K$ und $D$** ab → einmal als Tabelle berechnen:
++ je Zielpixel $(u, v)$: Stelle $(u', v')$ im Rohbild bestimmen, Grauwert interpolieren – das ist die **Modellrichtung** von $D$, keine Umkehrung nötig
++ $K^{-1}$ führt zurück zum **Sehstrahl** $(x_n, y_n, 1)$, nicht zum 3D-Punkt – die Tiefe bleibt unbekannt, wird hier aber nicht gebraucht
++ vom Rohbild aus ginge es schlechter: $D$ nur iterativ umkehrbar, und im Zielbild blieben Lücken
++ Zuordnung hängt **nur von $K$ und $D$** ab → einmal als Tabelle berechnen, dann je Bild nur nachschlagen
+
+****
+
+    --{{1}}--
+Formal ist das die Kette, die Sie von der Modellfolie kennen. K invers macht aus dem Zielpixel den Sehstrahl. Das ist kein 3D-Punkt, die Tiefe kennen wir nicht, aber für die Verzeichnung brauchen wir sie auch nicht. D knickt den Strahl, in Modellrichtung, also einfach einsetzen. K zeigt, wo er auf dem Rohbild landet. Andersherum, vom Rohbild aus, müssten wir für jedes Pixel die Verzeichnung iterativ umkehren, und im Zielbild blieben Lücken. Und weil diese Zuordnung nur von K und D abhängt, nicht vom Bildinhalt, rechnen wir sie einmal als Tabelle aus und schlagen danach für jedes Bild nur noch nach.
+
+### Entzerren im Code
+
+    --{{0}}--
+Im Code sind das zwei Funktionen. initUndistortRectifyMap rechnet die Tabelle einmal beim Start, remap schlägt für jedes Bild nach. Die Tabelle spart Zeit: cv2.undistort rechnet die Zuordnung bei jedem Bild neu und braucht deutlich länger, je nach Rechner zwei- bis sechsmal so lange. Die Laborkamera liefert etwa zwanzig Bilder pro Sekunde, gemessen 20,5; der ganzen Kette bleiben also knapp fünfzig Millisekunden je Bild.
+
++ `initUndistortRectifyMap`: Tabelle Zielpixel → Rohbild-Stelle, **einmal** beim Start
++ `remap`: für **jedes** Bild nachschlagen und interpolieren
 
 + eingeklappter Hilfsblock: `lade()` holt ein erzeugtes Rohbild der Testkamera, `zeige()` setzt Bilder mit Titel nebeneinander
 
@@ -536,7 +684,7 @@ t2 = time.perf_counter()
 print(f"remap:     {(t1 - t0) / 50 * 1000:.2f} ms je Bild")
 print(f"undistort: {(t2 - t1) / 50 * 1000:.2f} ms je Bild   (Rechner des Servers, nicht der Roboter)")
 
-ausschnitt = entzerrt[300:360, 40:120]                         # Kante der linken Randlinie
+ausschnitt = entzerrt[300:360, 40:120]                         # Kante eines Strichs der Mittellinie
 ausschnitt = cv2.resize(ausschnitt, None, fx=4, fy=4, interpolation=cv2.INTER_NEAREST)   # nur zum Ansehen vergrößert
 zeige("entzerren.png", ("Rohbild", roh), ("entzerrt: Randlinie gerade", entzerrt), ("Ausschnitt, 4-fach", ausschnitt))
 ```
@@ -564,7 +712,7 @@ $K$ und $D$ bleiben gleich, solange die Kamera dieselbe ist. Also ist auch die N
 ### Weitere Verfahren zum Entzerren
 
     --{{0}}--
-Das ganze Bild zu entzerren ist der gründlichste Weg, aber nicht der einzige. Entzerrt man nur die wenigen Ergebnispunkte, kostet das fast nichts, aber die Stufen dazwischen sehen gekrümmte Linien. Für sehr weitwinklige Objektive gibt es ein eigenes Fischaugenmodell. Ganz auf das Entzerren zu verzichten spart Rechenzeit, trifft bei uns aber genau den wichtigen Bereich: Der Boden vor dem Roboter liegt unten im Bild. Dort verschiebt die Verzeichnung schon in der Mitte um etwa sechs Prozent, rund fünfzehn Pixel, in den Ecken um siebzehn Prozent. Und ohne Kalibrierung lässt sich dieser Fehler nur grob abschätzen.
+Das ganze Bild zu entzerren ist der gründlichste Weg, aber nicht der einzige. Entzerrt man nur die wenigen Ergebnispunkte, kostet das fast nichts, aber die Stufen dazwischen sehen gekrümmte Linien. Für sehr weitwinklige Objektive gibt es ein eigenes Fischaugenmodell. Ganz auf das Entzerren zu verzichten spart Rechenzeit, trifft bei uns aber genau den wichtigen Bereich: Der Boden vor dem Roboter liegt unten im Bild. Dort verschiebt die Verzeichnung schon in der Mitte um etwa sechs Prozent, rund vierzehn Pixel, in den Ecken um siebzehn Prozent. Und ohne Kalibrierung lässt sich dieser Fehler nur grob abschätzen.
 
 <!-- data-type="none" -->
 | Verfahren | Stärke | Schwäche | wann sinnvoll |
@@ -577,7 +725,7 @@ Das ganze Bild zu entzerren ist der gründlichste Weg, aber nicht der einzige. E
 ## Homographie: vom Bild auf den Boden
 
     --{{0}}--
-Stufe 3 ist die Ansicht: Wir rechnen das Bild in eine Draufsicht um. Ein einzelnes Bild verrät keine Tiefe, aber die Fahrbahnlinien liegen alle auf dem Boden, also auf einer Ebene. Um einen Bodenpunkt ins Bild zu bringen, drückt man ihn zuerst im Kamera-System aus, mit der Drehung R und der Verschiebung t. Das ist die Umkehrung der Transformation, die tf2 für die montierte Kamera liefert, einschließlich der Drehung ins optical frame. Danach wirkt K. Weil der Boden die Ebene z gleich null ist, fällt die dritte Spalte von R weg. Übrig bleibt eine Matrix mit drei mal drei Einträgen, die Homographie. Sie bildet Punkte einer Ebene auf Punkte einer anderen Ebene ab, hier Boden auf Bild, und mit ihrer Inversen zurück. Bestimmen lässt sie sich auf zwei Wegen: gerechnet aus K und der Montage, oder gemessen aus Punktpaaren. Den zweiten sehen wir uns im Detail an.
+Stufe 3 ist die Ansicht: Wir rechnen das Bild in eine Draufsicht um, so als schaute die Kamera senkrecht von oben. Ein einzelnes Bild verrät keine Tiefe. Aber die Fahrbahnlinien liegen alle auf dem Boden, und der ist flach. Dann gehört jeder Bildpunkt des Bodens zu genau einem Punkt auf dem Boden. Links sehen Sie vier Punkte, deren Lage auf dem Boden wir kennen, zum Beispiel Klebemarken oder die Ecken eines Schachbretts. Im Bild bilden sie ein Trapez, weil Fernes kleiner erscheint. In der Draufsicht sind es dieselben vier Punkte, jetzt als Rechteck, im richtigen Maßstab. Die Abbildung von der einen Ebene auf die andere ist eine Matrix mit drei mal drei Einträgen, die Homographie H. Wir müssen sie nicht herleiten, wir messen sie: Vier Punktpaare genügen, OpenCV rechnet H aus. Und die Draufsicht entsteht dann genau wie beim Entzerren: Für jedes Pixel der Draufsicht schlagen wir nach, wo es im Bild liegt. Woher H theoretisch kommt, steht zum Nachlesen in der Aufklappbox.
 
 ```mermaid @mermaid
 flowchart LR
@@ -602,7 +750,26 @@ flowchart LR
   style V fill:#ffa600,stroke:#b37400,color:#000
 ```
 
-+ Punkt auf dem **Boden**: Sehstrahl trifft ihn nur einmal → keine Tiefe nötig
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 3:** der Boden von oben, überall im gleichen Maßstab
+
++ Eingang: entzerrtes Bild → Ausgang: Draufsicht mit festem Maßstab (mm je Pixel)
++ gut, wenn: bekannte Bodenpunkte (Klebemarken, Brettecken) an der richtigen Stelle landen und die Spurbreite (0,22 m) überall ≈ 88 px breit ist
+
+</div>
+
+![Links das entzerrte Fahrbahnbild mit vier orangen Punkten auf dem Boden, beschriftet mit ihrer Lage vor und links vom Roboter in Metern: 0,20 und 0,45 Meter voraus, je 0,10 Meter links und rechts; im Bild bilden sie ein Trapez, oben schmaler. Ein oranger Pfeil mit H führt nach rechts zur Draufsicht mit 10-Zentimeter-Raster: dieselben vier Punkte bilden dort ein Rechteck, die Fahrbahnlinien sind parallel.](./images/homographie_idee.png "Vier Bodenpunkte: im Bild ein Trapez, in der Draufsicht ein Rechteck – die Homographie H bildet das eine auf das andere ab (erzeugte Darstellung).")
+
++ Boden ist **flach** → jeder Bodenpunkt im Bild gehört zu genau einem Punkt auf dem Boden – keine Tiefe nötig
++ Bild ↔ Boden: Abbildung **Ebene → Ebene**, beschrieben durch eine $3 \times 3$-Matrix $H$, die **Homographie**
++ $H$ wird **gemessen**: Punkte mit bekannter Bodenlage im Bild finden → `findHomography`
++ Draufsicht erzeugen wie beim Entzerren: für jedes Draufsicht-Pixel die Stelle im Bild nachschlagen → `warpPerspective`
++ gilt nur für den **Boden** – alles, was hochsteht, wird verzerrt („Grenzen der Draufsicht“)
+
+<details>
+<summary>Zum Nachlesen: woher $H$ kommt – aus $K$ und der Montage der Kamera</summary>
+
 + Boden-System `base_footprint` (VL 03): Boden = Ebene $z = 0$, Bodenpunkt $(x, y)$
 + $\textbf{T}_{\text{cam},\text{base}} = \textbf{T}_{\text{base},\text{cam}}^{-1}$ (aus tf2, inkl. *optical frame*): Drehung $R = [\,r_1\ r_2\ r_3\,]$, Verschiebung $t$
 
@@ -617,31 +784,37 @@ $$
 + $H$ **rechnen**: aus $K$ und Montage ($R$, $t$)
 + $H$ **messen**: `findHomography` aus Punktpaaren — $R$, $t$ und Kamerahöhe müssen nicht bekannt sein (heute im Detail)
 
-### Vier Punktpaare genügen
+</details>
+
+### Ein Punkt durch H
 
     --{{0}}--
-Überlegen Sie kurz, wie viele Punktpaare man braucht. Ein Hinweis: Bei homogenen Koordinaten teilt man am Ende durch die dritte Komponente. Eine Matrix, die man mit zwei multipliziert, liefert also dieselben Punkte.
+Wie rechnet H einen einzelnen Punkt um? Nehmen wir die Matrix, die OpenCV aus den vier Punktpaaren der Grafik bestimmt hat; sie rechnet direkt vom Bildpixel in Draufsicht-Pixel. Erstens hängen wir an den Pixel eine Eins an. Zweitens multiplizieren wir mit H und bekommen drei Zahlen. Drittens teilen wir die ersten beiden durch die dritte, w. Das Ergebnis sind Spalte und Zeile in der Draufsicht, und über das Format, das wir gleich festlegen, Meter. Vergleichen Sie die beiden Spalten der Tabelle: Für den nahen Punkt ist w gut drei, für den fernen knapp zwei. Je weiter oben im Bild, desto kleiner w und desto stärker wird beim Teilen gestreckt. Genau das zieht das Trapez zum Rechteck auseinander. Der ferne Punkt ist übrigens eine der vier Ecken: Er landet exakt auf der Rechteckecke, 0,45 Meter voraus, zehn Zentimeter rechts. Mehr als diese drei Schritte rechnet H nicht.
 
-**Frage an Sie:** Wie viele Punktpaare „Bodenpunkt ↔ Bildpunkt“ braucht man mindestens, um $H$ zu bestimmen?
+$$
+\begin{bmatrix} a \\ b \\ w \end{bmatrix} = H \begin{bmatrix} u \\ v \\ 1 \end{bmatrix},
+\qquad \text{Spalte} = \frac{a}{w}, \quad \text{Zeile} = \frac{b}{w}
+\qquad\text{hier: } H = \begin{bmatrix} 0{,}611 & 1{,}094 & -54{,}1 \\ 0{,}001 & 2{,}132 & -122{,}1 \\ 0 & 0{,}0078 & 1 \end{bmatrix}
+$$
 
-    --{{1}}--
-Vier. H hat neun Einträge, aber die gemeinsame Skalierung ist beliebig, es bleiben acht Unbekannte. Jedes Punktpaar liefert zwei Gleichungen, eine für u und eine für v. Keine drei der vier Punkte dürfen auf einer Geraden liegen. Solche Punktpaare liefert ein Schachbrett, flach auf dem Boden: Seine Ecken findet OpenCV im Bild, ihre Lage auf dem Boden kennt man aus Feldgröße und gemessenem Abstand. Mit achtundvierzig Ecken statt vier mittelt findHomography Messfehler heraus.
+<!-- data-type="none" -->
+| Schritt                              | Pixel nah, mittig | Pixel fern, Ecke oben rechts |
+| :----------------------------------- | :------------------------- | :--------------------------- |
+| ① Pixel $(u, v)$, Eins anhängen      | $(320;\ 300;\ 1)$          | $(444{,}4;\ 118{,}6;\ 1)$    |
+| ② mit $H$ multiplizieren → $(a, b, w)$ | $(469{,}7;\ 517{,}9;\ 3{,}35)$ | $(347{,}3;\ 131{,}2;\ 1{,}93)$ |
+| ③ durch $w$ teilen → Spalte, Zeile   | $(140{,}4;\ 154{,}8)$      | $(180{,}0;\ 68{,}0)$         |
+| ④ in Meter (Format, nächste Folie)   | $x = 0{,}23$ m, $y = 0{,}00$ m | $x = 0{,}45$ m, $y = -0{,}10$ m |
 
-{{1}}
-****
-
-+ 9 Einträge, Skalierung beliebig → **8 Unbekannte**
-+ je Punktpaar 2 Gleichungen → **4 Punktpaare**, keine drei auf einer Geraden
-+ Quelle: **Schachbrett flach auf dem Boden** — 48 Ecken, `findHomography` mittelt Messfehler heraus
-
-****
++ $w$ hängt von der Bildzeile ab: fern (oben) kleiner → beim Teilen stärker gestreckt – so wird aus dem Trapez ein Rechteck
++ `perspectiveTransform` rechnet ①–③ für einzelne Punkte, `warpPerspective` für jedes Draufsicht-Pixel (vom Ziel aus, wie beim Entzerren)
++ $H$ aus Punktpaaren: 4 reichen (keine drei auf einer Geraden), mehr mitteln Messfehler heraus (Brett: 48 Ecken)
 
 ### Die Draufsicht auf die Fahrbahn
 
     --{{0}}--
-Damit wir in der Draufsicht in Metern messen können, legen wir fest, wie Pixel und Boden zusammenhängen. Dieses Format ist im Kurs bewusst gemeinsam: VL 05, die Testdaten, P 2 und P 3 verwenden dasselbe, damit Testdaten und Ketten zusammenpassen und die Kalibrierung einfach funktioniert. Es ist eine Schnittstelle, keine Lösungsvorgabe. Wie Sie entzerren, wie Sie H bestimmen, ob Sie überhaupt ein Draufsichtbild erzeugen und wie Sie die Lage bestimmen, entscheiden Sie selbst. Vierhundert Pixel pro Meter heißt: Ein Pixel sind zweieinhalb Millimeter. Oben im Bild liegt der Boden weit vor dem Roboter, links liegt, was links vom Roboter ist. Unter zwölf Zentimetern sieht die Kamera keinen Boden, sie schaut über die eigene Radachse hinweg.
+Damit wir in der Draufsicht in Metern messen können, legen wir fest, wie Pixel und Boden zusammenhängen. Dieses Format ist im Kurs bewusst gemeinsam: VL 05, die Testdaten und das Praktikum verwenden dasselbe, damit Testdaten und Ketten zusammenpassen und die Kalibrierung einfach funktioniert. Es ist eine Schnittstelle, keine Lösungsvorgabe. Wie Sie entzerren, wie Sie H bestimmen, ob Sie überhaupt ein Draufsichtbild erzeugen und wie Sie die Lage bestimmen, entscheiden Sie selbst. Vierhundert Pixel pro Meter heißt: Ein Pixel sind zweieinhalb Millimeter. Oben im Bild liegt der Boden weit vor dem Roboter, links liegt, was links vom Roboter ist. Das Format beginnt bei zwölf Zentimetern, Boden sieht die Kamera aber erst ab etwa fünfzehn: Sie schaut über die eigene Radachse hinweg, die untersten Zeilen bleiben leer.
 
-**Gemeinsames Format** — Schnittstelle für VL 05, Testdaten, P 2 und P 3, keine Lösungsvorgabe:
+**Gemeinsames Format** — Schnittstelle für VL 05, Testdaten und Praktikum, keine Lösungsvorgabe:
 
 <!-- data-type="none" -->
 | Festlegung    | Wert                                                              | Folgt daraus                                |
@@ -696,6 +869,9 @@ flowchart LR
     B ==>|"H_code = S · H⁻¹<br/>findHomography"| D
 ```
 
+<details>
+<summary>Zum Nachlesen: die Umrechnung Meter → Draufsicht-Pixel als Matrix $S$</summary>
+
 $$
 \begin{bmatrix} \text{Spalte} \\ \text{Zeile} \\ 1 \end{bmatrix}
 = \underbrace{\begin{bmatrix} 0 & -s & s\,y_\text{max} \\ -s & 0 & s\,x_\text{max} \\ 0 & 0 & 1 \end{bmatrix}}_{S\text{: Achstausch, Spiegelung, Versatz}}
@@ -703,6 +879,8 @@ $$
 \qquad \text{Beispiel: } S = \begin{bmatrix} 0 & -400 & 140 \\ -400 & 0 & 248 \\ 0 & 0 & 1 \end{bmatrix}
 $$
 
+
+</details>
 + Bodenpunkte der Brettecken *vorher* mit $S$ in Draufsicht-Pixel umrechnen
 + `findHomography` mit Paaren **Bildpixel → Draufsicht-Pixel** → Matrix $= S \cdot H^{-1}$, direkt für `warpPerspective`
 
@@ -725,7 +903,7 @@ draufsicht = cv2.warpPerspective(entzerrt, H_code, (280, 200))
 ### Homographie nachrechnen
 
     --{{0}}--
-Zum Nachrechnen im Selbststudium. Vier Bodenpunkte mit bekannter Lage reichen für die Homographie; hier sind sie vorgegeben, im Praktikum kommen sie vom Schachbrett, wie die nächste Folie zeigt. Der Code rechnet drei Bildpunkte in Meter um und erzeugt die Draufsicht samt Maske.
+Zum Nachrechnen im Selbststudium. Vier Bodenpunkte mit bekannter Lage reichen für die Homographie; hier sind sie vorgegeben, im Praktikum kommen sie vom Schachbrett. Der Code rechnet drei Bildpunkte in Meter um und erzeugt die Draufsicht samt Maske.
 
 ```python -hilfe.py
 import urllib.request
@@ -774,9 +952,9 @@ from hilfe import lade, zeige
 roh = lade("fahrbahn_roh.png")
 K = np.array([[528.87, 0, 317.57], [0, 528.85, 243.49], [0, 0, 1]])   # aus ost.yaml
 D = np.array([-0.2787, 0.0867, 0.0007, -0.0003, 0.0])
-entzerrt = cv2.undistort(roh, K, D)                     # kurz; im Knoten: Tabellen + remap (vorige Folie)
+entzerrt = cv2.undistort(roh, K, D)                     # kurz; im Knoten: Tabellen + remap (Folie „Entzerren im Code“)
 
-# vier Bodenpunkte als Beispiel (z. B. Klebemarken; im Praktikum die Brettecken, nächste Folie):
+# vier Bodenpunkte als Beispiel (z. B. Klebemarken; im Praktikum die Brettecken):
 # im ENTZERRTEN Bild (Spalte, Zeile) und auf dem Boden (x, y) in m
 ecken_bild = np.array([[71.1, 354.1], [565.0, 354.1], [444.4, 118.6], [191.6, 118.7]], np.float32)
 boden = np.array([[0.20, 0.10], [0.20, -0.10], [0.45, -0.10], [0.45, 0.10]])
@@ -801,30 +979,6 @@ zeige("draufsicht.png", ("Draufsicht", draufsicht), ("gueltig: hier gibt es Bild
 
 **Ausprobieren:** Vorhersage: Wirkt ein Fehler von 3 px in einer fernen Ecke nah oder fern stärker? Dann `ecken_bild[2, 0] += 3` einsetzen und die drei Punkte vergleichen.
 
-### Die Ecken des Bretts: Reihenfolge und Bodenlage
-
-    --{{0}}--
-Die Punktpaare müssen zusammenpassen: die erste Ecke im Bild zur ersten Ecke auf dem Boden. findChessboardCorners nummeriert aber nicht so, wie wir denken. Links sehen Sie, wo OpenCV hier anfängt: oben links, also fern und links. Gibt man dazu Bodenpunkte in einer anderen Reihenfolge an, ist die Draufsicht gespiegelt oder um hundertachtzig Grad gedreht. Durchgerechnet für das Brett des gemeinsamen Formats: Die Brettmitte liegt auf y gleich null. Die rechte Ecke der ersten Reihe liegt dreieinhalb Feldbreiten rechts davon, also bei minus 0,0875 Metern, denn rechts ist y negativ. Mit der Formel für Spalte und Zeile ergeben sich daraus die Draufsicht-Pixel.
-
-+ `findChessboardCorners` beginnt an **irgendeiner** Außenecke — je nach Lage im Bild
-+ Bodenpunkte in **derselben Reihenfolge** wie Bildpunkte, sonst passt Ecke Nr. 0 zu einer anderen Ecke
-
-![Links das Brett auf dem Boden mit der Nummerierung, wie OpenCV sie liefert: Nr. 0 oben links, Nr. 47 unten rechts. Rechts dieselben Ecken umsortiert: i=0, j=0 unten rechts, i=7, j=5 oben links](./images/ecken_reihenfolge.png "Links: So liefert OpenCV die Ecken in diesem Bild. Rechts: umsortiert, Reihe j = 0 am Roboter, darin von rechts nach links.")
-
-+ hier: Reihe $j = 0$ am Roboter (unten im Bild), darin $i$ von rechts nach links ($y$ wächst)
-+ jede andere feste Reihenfolge geht auch — gleich für Bild und Boden
-
-**Durchgerechnet:** rechte Ecke der ersten Reihe bei $y = -3{,}5 \cdot 0{,}025 = -0{,}0875$ m
-
-<!-- data-type="none" -->
-| Ecke       | Bodenpunkt $(x;\ y)$ in m | Spalte                                | Zeile                                |
-| :--------- | :------------------------ | :------------------------------------ | :----------------------------------- |
-| $i=0, j=0$ | $(0{,}185;\ -0{,}0875)$   | $(0{,}35 + 0{,}0875) \cdot 400 = 175$ | $(0{,}62 - 0{,}185) \cdot 400 = 174$ |
-| $i=1, j=0$ | $(0{,}185;\ -0{,}0625)$   | 165                                   | 174                                  |
-| $i=0, j=1$ | $(0{,}210;\ -0{,}0875)$   | 175                                   | 164                                  |
-
-`ecken_ziel` beginnt also mit `[[175, 174], [165, 174], …]` — erst die Spalte, dann die Zeile.
-
 ### Grenzen der Draufsicht
 
     --{{0}}--
@@ -847,7 +1001,7 @@ gueltig = cv2.warpPerspective(np.full(entzerrt.shape[:2], 255, np.uint8), H_code
 **Frage an Sie:** Warum erscheint ein Verkehrsschild in der Draufsicht verzerrt, die Fahrbahnlinie daneben aber nicht?
 
     --{{1}}--
-Für jeden Bildpunkt sucht die Homographie den Schnitt seines Sehstrahls mit dem Boden. Für die Fahrbahnlinie ist das richtig. Das Schild ragt aus der Ebene heraus, sein Mast wird deshalb auf eine lange Spur am Boden abgebildet. Hindernisse erkennen Sie deshalb anders: mit dem LiDAR in VL 07, und flache Hindernisse unter seiner Scanebene über die Kamera in VL 08.
+Für jeden Bildpunkt sucht die Homographie den Schnitt seines Sehstrahls mit dem Boden. Für die Fahrbahnlinie ist das richtig. Das Schild ragt aus der Ebene heraus, sein Mast wird deshalb auf eine lange Spur am Boden abgebildet. Hindernisse erkennen Sie deshalb anders: mit dem LiDAR in VL 07 und VL 09. Was ein Objekt ist, ein Schild oder ein anderer Roboter, sagt die Kamera in VL 08.
 
 {{1}}
 ****
@@ -874,7 +1028,7 @@ Auch für die Ansicht gibt es Alternativen. Man kann im Schrägbild segmentieren
 ## Lage in der Spur: Abweichung mit Vorausschau
 
     --{{0}}--
-Springen wir ans Ende der Kette, zu Stufe 8. Im gemeinsamen Format liegt das Linienmodell aus VL 05 in der Draufsicht, dort können wir in Metern messen. Aber wo? An der Radachse sieht die Kamera gar nichts, die Draufsicht beginnt erst zwölf Zentimeter davor. Wir messen deshalb dreißig Zentimeter voraus, in Zeile 128. Das ist kein Nachteil, auch ein Fahrer schaut nach vorn. Auf einer geraden Straße setzt sich die Abweichung dort aus zwei Anteilen zusammen: dem seitlichen Versatz und der Blickrichtung. Exakt gilt die Formel mit Kosinus und Tangens; für kleine Winkel, wie sie beim Spurfolgen vorkommen, sind Sinus, Tangens und der Winkel selbst praktisch gleich. Dazu kommt die Latenz aus VL 04: Das Bild ist bei der Ankunft etwa vier Zehntelsekunden alt. Bei voller Fahrt mit 0,22 Metern pro Sekunde ist der Roboter inzwischen neun Zentimeter weitergefahren. Von dreißig Zentimetern Vorausschau bleiben vor seiner aktuellen Pose nur noch etwa einundzwanzig. Wie ein Regler damit umgeht, sehen Sie in Block 5. In einer Kurve kommt ein dritter Anteil hinzu: Die Spur biegt bis zur Vorausschau schon ab, und der Wert schlägt aus, auch wenn der Roboter gerade richtig steht.
+Springen wir ans Ende der Kette, zu Stufe 8. Aus VL 05 kommt die Mittellinie in Hesse-Form, theta und d, und die Draufsicht hat überall denselben Maßstab. Sind wir damit fertig? Fast. Zwei Dinge sind schnell erledigt: Unsere Spur liegt eine halbe Spurbreite rechts der Mittellinie, das sind 44 Pixel quer zur Linie gemessen, und ein Pixel sind zweieinhalb Millimeter. Das dritte ist das eigentliche Problem: Wo messen wir den Abstand?
 
 ```mermaid @mermaid
 flowchart LR
@@ -899,29 +1053,66 @@ flowchart LR
   style L fill:#ffa600,stroke:#b37400,color:#000
 ```
 
-**Heute im Detail:** Abweichung der Spurmitte an **einer** Stelle, der *Vorausschau* $L$ — hier $L = 0{,}30$ m (Zeile 128)
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
 
-+ Abweichung$(L) := -y_\text{Mitte}(L)$: positiv, wenn die Spurmitte in der Vorausschau **rechts** liegt
-+ $\Delta y > 0$: Roboter steht **links** der Spurmitte
-+ $\psi > 0$: Roboter ist nach **links** gedreht (mathematisch positiv, VL 03)
+**Ziel Stufe 8:** Wo steht der Roboter in der Spur?
 
-$$
-\text{Abweichung}(L) = \underbrace{\frac{\Delta y}{\cos\psi}}_{\text{seitlicher Versatz}} + \underbrace{L \tan\psi}_{\text{Blickrichtung}} \;\approx\; \Delta y + L\,\psi \quad (\text{kleine } \psi \text{ im Bogenmaß}:\ \cos\psi \approx 1,\ \tan\psi \approx \psi)
-$$
++ Eingang: Mittellinie in Hesse-Form, $\theta = 84°$, $d = 43{,}9$ px, Ursprung Bildmitte unten (Stufe 7) → Ausgang: Abweichung der Spurmitte in m, an einem festgelegten Messort
++ gut, wenn: an einer bekannten Pose die erwarteten Werte herauskommen
 
-+ **Latenz (VL 04):** Bild bei Ankunft ≈ 0,4 s alt
-+ bei 0,22 m/s ≈ 9 cm gefahren → von 0,30 m Vorausschau bleiben ≈ 21 cm vor der aktuellen Pose
+</div>
 
-**Kurve:** dritter Anteil — der Wert schlägt aus, obwohl der Roboter richtig steht
+**Fertig?** $\theta$ und $d$ beschreiben die Lage schon fast vollständig – es fehlen:
 
-```mermaid @mermaid
-flowchart LR
-    V["Roboter steht 3 cm<br/>links der Spurmitte"] --> A["+0,03 m"]
-    W["Roboter steht mittig,<br/>schaut 10° nach links"] --> B["0,30 · tan 10° ≈ +0,05 m"]
-    A --> S["Abweichung in<br/>der Vorausschau"]
-    B --> S
-    S --> R["Regler in Block 5:<br/>lenkt gegen"]
-```
+1. Spurmitte statt Mittellinie: halbe Spurbreite $0{,}11\ \text{m} = 44$ px quer zur Linie nach rechts
+2. Pixel → Meter: 1 px = 2,5 mm, **überall** – dafür hat $H$ gesorgt
+3. der **Messort** – das eigentliche Problem
+
+    {{1}}
+************************************************************
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
+
+<div style="flex: 1.4; min-width: 320px;">
+
+![Die Draufsicht aus VL 05 mit zwei Randlinien und der gestrichelten Mittellinie, leicht nach rechts geneigt; darunter ein grauer Streifen „nicht in der Draufsicht: die ersten 0,12 m“ und ein rotes Dreieck für den Roboter in Spalte 140, von dem eine rot gestrichelte Roboterachse senkrecht nach oben läuft. Links stehen Zeilennummern, rechts der Abstand vor dem Roboter: Zeile 0 sind 0,62 m, Zeile 199 sind 0,12 m. Eine grüne waagerechte Linie markiert Zeile 128 bei 0,30 m. Auf ihr sitzt ein oranger Punkt auf der orangen Modellgeraden der Mittellinie bei Spalte 103,3, ein blauer Punkt eine halbe Spurbreite weiter rechts bei Spalte 147,5; beschriftet ist der Abstand 7,5 Pixel mal 2,5 Millimeter gleich 1,9 Zentimeter. Ein oranger Pfeil am rechten Rand zeigt von Zeile 199 nach oben bis Zeile 128: Hesse-x gleich 71 Pixel. Am Ursprung in der Bildmitte unten zeigt ein hellblauer Pfeil, die Normale, nach links zur Mittellinie, beschriftet d gleich 43,9 Pixel; ein Bogen zwischen der Fahrtrichtung und der Normalen ist mit theta gleich 84 Grad beschriftet. Oben am Fußpunkt der Mittellinie läuft eine weiße gestrichelte Senkrechte parallel zur Roboterachse; der Bogen zwischen ihr und der Mittellinie ist mit psi gleich 90 Grad minus theta gleich 6 Grad beschriftet. Eine blau gestrichelte Linie, die Spurmitte, läuft parallel zur Mittellinie, 44 Pixel quer zur Linie weiter rechts: in Zeile 199 trifft sie fast genau die Roboterachse, in Zeile 128 liegt sie rechts davon; im grauen Streifen setzt sie sich gepunktet fort und endet am Roboter 1,3 Zentimeter links der Achse, beschriftet „hochgerechnet“.](./images/spurmitte_zeile.png "Jede Zeile der Draufsicht ist eine Querlinie auf dem Boden in festem Abstand vor dem Roboter (erzeugte Darstellung).")
+
+</div>
+
+<div style="flex: 1; min-width: 260px;">
+
++ Draufsicht beginnt **0,12 m vor** dem Roboter, Bilddaten erst ab ≈ 0,15 m
++ Spur um $\psi = 6°$ gegen den Roboter gedreht → der seitliche Abstand hängt davon ab, **wo** man misst
++ $\psi = 90° - \theta > 0$: Roboter nach **links** gedreht – VL 05 maß die Linie gegen das Bild: $\theta - 90° = -6°$
+
+<!-- data-type="none" -->
+| Messort | Spurmitte liegt |
+| :-- | :-- |
+| am Roboter (0 m) | 1,3 cm links – nur hochgerechnet |
+| unterste Bildzeile (≈ 0,15 m) | ≈ 0 cm |
+| **Vorausschau** (0,30 m, Zeile 128) | **1,9 cm rechts** |
+
++ wir wählen die **Vorausschau** $L = 0{,}30$ m: Wo läge der Roboter, wenn er geradeaus weiterfährt?
+
+</div>
+
+</section>
+
+************************************************************
+
+    --{{1}}--
+Die Draufsicht beginnt erst zwölf Zentimeter vor dem Roboter, der graue Streifen; echte Bilddaten hat sie sogar erst ab etwa fünfzehn Zentimetern. Und die Spur ist um sechs Grad gegen ihn gedreht: Das ist der Winkel psi zwischen der weißen Senkrechten, parallel zur Roboterachse, und der Mittellinie. Er folgt direkt aus der Hesse-Form, psi gleich neunzig Grad minus theta; theta ist der Winkel der Normalen, der hellblaue Pfeil unten. Positiv heißt: Der Roboter ist gegen die Spur nach links gedreht. In VL 05 haben wir umgekehrt die Linie gegen das Bild gemessen, deshalb stand dort minus sechs Grad. Deshalb liegt die Spurmitte, die blau gestrichelte Linie, je nach Messort woanders: am Roboter selbst 1,3 Zentimeter links, in der untersten Bildzeile fast genau mittig, dreißig Zentimeter voraus 1,9 Zentimeter rechts. Eine Abweichung ohne Messort ist also keine Zahl. Wir messen in der Vorausschau, in Zeile 128, und fragen damit: Wo wäre der Roboter, wenn er geradeaus weiterfährt? So schaut auch ein Fahrer nach vorn. In dieser einen Zahl stecken zwei Dinge: der seitliche Versatz am Roboter und die Blickrichtung. Der Roboter steht etwas rechts, schaut aber nach links. In der untersten Bildzeile heben sich beide fast auf, in der Vorausschau überwiegt die Blickrichtung.
+
+    {{2}}
+************************************************************
+
++ **Latenz (VL 04):** Bild bei Ankunft ≈ 0,4 s alt → bei 0,22 m/s ≈ 9 cm gefahren → von 0,30 m Vorausschau bleiben ≈ 21 cm
++ **Kurve:** die Spur biegt bis zur Vorausschau schon ab – der Wert schlägt aus, obwohl der Roboter richtig steht
+
+************************************************************
+
+    --{{2}}--
+Zwei Einschränkungen. Das Bild ist bei der Ankunft etwa vier Zehntelsekunden alt. Bei voller Fahrt ist der Roboter inzwischen neun Zentimeter weitergefahren, von dreißig Zentimetern Vorausschau bleiben etwa einundzwanzig. Und in einer Kurve biegt die Spur bis zur Vorausschau schon ab; der Wert schlägt dann aus, auch wenn der Roboter gerade richtig steht. Wie ein Regler damit umgeht, sehen Sie in Block 5.
 
 <details>
 <summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
@@ -936,172 +1127,132 @@ $0{,}30 \cdot 0{,}176 \approx 0{,}05$ m. Genau das will der Regler wissen: Der R
 
 </details>
 
-### Von der Linie zur Spurmitte
-
-    --{{0}}--
-Stufe 7 liefert eine Linie, gesucht ist aber die Mitte der eigenen Spur. Nehmen wir die Mittellinie aus VL 05: Spalte gleich a mal Zeile plus b, mit a gleich minus 0,105 und b gleich 116,8. Wir werten das Modell in Zeile 128 aus und nicht die Pixel dieser Zeile, denn Zeile 128 kann gerade in einer Lücke der gestrichelten Linie liegen. Das ergibt Spalte 103,4. Bei Rechtsverkehr liegt unsere Spur rechts der Mittellinie, ihre Mitte also eine halbe Spurbreite weiter rechts: elf Zentimeter oder vierundvierzig Pixel. Spalte 147,4 liegt gut sieben Pixel rechts der Robotermitte in Spalte 140, das sind 1,8 Zentimeter. Die Spurmitte liegt also in der Vorausschau 1,8 Zentimeter rechts der Roboterachse; der Vorausschau-Punkt liegt links von ihr. Wo der Roboter selbst steht, sagt diese eine Zahl nicht, das zeigt die nächste Folie. Welche Linien zu Ihrer Spur gehören, ist eine Entwurfsentscheidung Ihres Teams.
-
-Mittellinie aus VL 05: $\text{spalte} = a \cdot \text{zeile} + b$ mit $a = -0{,}105$, $b = 116{,}8$
-
-$$
-\begin{aligned}
-\text{Mittellinie, Zeile 128:}\quad & 116{,}8 - 0{,}105 \cdot 128 = 103{,}4 \\
-\text{Spurmitte (+ halbe Spurbreite } 0{,}11\ \text{m} = 44\ \text{px):}\quad & 103{,}4 + 44 = 147{,}4 \\
-\text{seitlich: } y = (140 - 147{,}4) \cdot 2{,}5\ \text{mm} \quad & \approx -1{,}8\ \text{cm}
-\end{aligned}
-$$
-
-**Ergebnis:** Spurmitte 1,8 cm **rechts** → Abweichung $\approx +1{,}8$ cm (Vorausschau-Punkt links der Spurmitte)
-
-+ Modell auswerten, nicht die Pixel der Zeile (Strichlücke)
-+ welche Linien zur eigenen Spur gehören: **Entwurfsentscheidung**
-
 ### Weitere Verfahren für die Lage in der Spur
 
     --{{0}}--
-Ein einziger Vorausschau-Wert vermischt Versatz und Blickrichtung. Mit den Zahlen aus VL 05 wird das deutlich. Die Steigung liefert den Winkel: Tangens psi ist minus a, also rund sechs Grad nach links. Der Achsabschnitt der Spurmitte an der Radachse ergibt einen Versatz von 1,3 Zentimetern nach rechts. Der Roboter steht also rechts der Spurmitte und schaut nach links, und die Vorausschau meldet trotzdem eine Abweichung von plus 1,8 Zentimetern. Für die Spurmitte selbst gibt es zwei Wege. Die Mitte zwischen Mittel- und Randlinie braucht beide Linien, hängt aber nicht an der Spurbreite. Eine Linie plus halbe Spurbreite kommt mit einer Linie aus, setzt aber die Breite voraus. Fehlt eine Linie, rechnet man mit der anderen und der halben Breite weiter. Mehrere Vorausschau-Punkte schließlich zeigen eine Kurve früher an, die fernen sind aber ungenauer.
-
-$$
-y_\text{Mitte}(x) = -\frac{\Delta y}{\cos\psi} - x \tan\psi, \qquad \text{aus } \text{spalte} = a \cdot \text{zeile} + b:\ \tan\psi = -a
-$$
-
-**VL-05-Werte:** $\psi \approx 6°$ nach links, $\Delta y \approx -1{,}3$ cm (rechts) — die Vorausschau meldet trotzdem $+1{,}8$ cm
+Ein einziger Vorausschau-Wert vermischt Versatz und Blickrichtung. Wer beides getrennt braucht, liest es aus der Hesse-Form der Spurmitte ab: psi ist neunzig Grad minus theta, und aus d mit dem Ursprung im Roboter folgt der Versatz. Der gilt allerdings an einer Stelle, die die Kamera nicht sieht, er ist hochgerechnet. Mehrere Vorausschau-Punkte zeigen eine Kurve früher an, die fernen sind aber ungenauer. Für die Spurmitte gibt es zwei Wege: die Mitte zwischen zwei Linien, oder eine Linie plus halbe Spurbreite, wenn eine Linie fehlt. Und ganz ohne Draufsicht geht es auch: In einer Bildzeile liefert die gemessene Spurbreite den Maßstab.
 
 <!-- data-type="none" -->
 | Verfahren | Stärke | Schwäche | wann sinnvoll |
 | :-- | :-- | :-- | :-- |
 | Abstand an einem Vorausschau-Punkt (heute im Detail) | eine Zahl, einfach zu messen | Versatz und Blickrichtung vermischt; schlägt in Kurven aus | einfacher Regler, gerade oder sanft gekrümmte Spur |
-| Winkel zur Spur: $\psi$ aus der Steigung, $\Delta y$ aus dem Achsabschnitt | trennt Versatz und Blickrichtung → getrennt gewichtbar | braucht ein Linienmodell über eine längere Strecke; Achsabschnitt extrapoliert | Regler mit zwei Größen (Block 5) |
+| Winkel $\psi = 90° - \theta$ und Versatz am Roboter getrennt aus der Hesse-Form | trennt Versatz und Blickrichtung → getrennt gewichtbar | Versatz gilt am Roboter, im toten Winkel – hochgerechnet | Regler mit zwei Größen (Block 5) |
 | mehrere Vorausschau-Punkte, z. B. 0,20 / 0,30 / 0,45 m | erkennt Kurven früh, Mittelung dämpft Ausreißer | ferne Punkte ungenauer; Gewichtung ist zu wählen | Kurven, höhere Geschwindigkeit |
 | Spurmitte = Mitte zwischen Mittel- und Randlinie | robust gegen abweichende Spurbreite | braucht **beide** Linien im Bild | beide Linien zuverlässig sichtbar |
 | Spurmitte = eine Linie + halbe Spurbreite (0,11 m) | **eine** Linie genügt | hängt an der bekannten Spurbreite | Rückfall, wenn eine Linie fehlt (Strichlücke, Reflex, Kurve) |
+| ohne Draufsicht: Spurbreite als Maßstab in einer Bildzeile (0,22 m / Breite in px) | keine Homographie nötig | beide Ränder müssen sichtbar sein; Entfernung der Zeile nur ungefähr | schneller Einstieg, Plausibilitätsprüfung |
 
 **Entwurfsentscheidung:** welche Randlinie zur eigenen Spur gehört — und was gilt, wenn eine Linie fehlt
 
 ### Lage nachrechnen
 
     --{{0}}--
-Zum Nachrechnen im Selbststudium: dieselbe Rechnung wie auf den beiden Folien davor. Die Spurmitte ist hier die Mittellinie plus eine halbe Spurbreite; das ist nur eine der Varianten aus der Tabelle, die Wahl treffen Sie in Ihrem Team.
+Zum Nachrechnen im Selbststudium: So entstehen die Zahlen der Messort-Tabelle auf der Folie „Lage in der Spur“. Die Spurmitte ist hier die Mittellinie plus eine halbe Spurbreite; das ist nur eine der Varianten aus der Tabelle, die Wahl treffen Sie in Ihrem Team.
 
 ```python lage.py
 import numpy as np
 
-a, b = -0.105, 116.8                  # Mittellinie aus VL 05: spalte = a · zeile + b
-s, x_max, y_max = 400, 0.62, 0.35     # Draufsicht-Format
+theta, d = np.radians(84.0), 43.92    # Mittellinie aus VL 05: x·cos θ + y·sin θ = d (px), Ursprung Bildmitte unten
+s = 400                               # Draufsicht: 400 px je Meter, 1 px = 2,5 mm
 L = 0.30                              # Vorausschau in m; ausprobieren: 0.20, 0.45
 
-zeile = (x_max - L) * s                           # Zeile der Vorausschau (128)
-spalte_mitte = a * zeile + b                      # Modell auswerten, nicht die Pixel der Zeile
-spalte_spur = spalte_mitte + 0.11 * s             # Spurmitte hier: Mittellinie + halbe Spurbreite (0,11 m)
-                                                  # – nur eine Variante, Ihre Entscheidung (Tabelle unten)
-abweichung = -(y_max - spalte_spur / s)           # Abweichung(L) = -y_Mitte(L); y links positiv
+zeile = round((0.62 - L) * s)         # Vorausschau-Zeile (Format: x_max = 0,62 m) -> 128
+x = 199 - zeile                       # px vor der Bildmitte unten
+y = (d - x * np.cos(theta)) / np.sin(theta)   # ① Mittellinie in dieser Zeile, px links – Modell, nicht Pixel
+spalte_mitte = 140 - y
+spalte_spur = spalte_mitte + 0.11 * s / np.sin(theta)   # ② Spurmitte: halbe Spurbreite (0,11 m) quer zur Linie,
+                                      #    in der Zeile also 44 px / sin θ = 44,2 px weiter rechts
+                                      #    – nur eine Variante, Ihre Entscheidung (Tabelle „Weitere Verfahren“)
+abweichung = (spalte_spur - 140) / s  # ③ Abstand zur Roboterachse (Spalte 140), in m; > 0: Spurmitte rechts
 
-psi = np.arctan(-a)                               # Winkel zwischen Roboter und Spur
-dy = (abweichung - L * np.tan(psi)) * np.cos(psi) # seitlicher Versatz des Roboters selbst
-
-print(f"Zeile {zeile:.0f}: Mittellinie in Spalte {spalte_mitte:.1f}, Spurmitte in Spalte {spalte_spur:.1f}")
+print(f"Zeile {zeile}: Mittellinie Spalte {spalte_mitte:.1f}, Spurmitte Spalte {spalte_spur:.1f}")
 print(f"Abweichung({L:.2f} m) = {abweichung * 100:+.1f} cm")
+
+# Zusatz: Winkel und Versatz am Roboter (Roboter liegt 0,62 m unter der oberen Kante -> "Zeile" 248)
+psi = np.pi / 2 - theta               # Winkel zwischen Roboter und Spur
+x_r = 199 - 0.62 * s                  # Roboter: 49 px hinter der untersten Zeile
+y_spur_r = (d - x_r * np.cos(theta)) / np.sin(theta) - 0.11 * s / np.sin(theta)   # Spurmitte am Roboter, px links
+dy = -y_spur_r / s * np.cos(psi)      # Δy > 0: Roboter steht links der Spurmitte; cos ψ: Abstand quer zur Spur statt in der Zeile
 print(f"psi = {np.degrees(psi):.1f}°, Versatz Δy = {dy * 100:+.1f} cm")
 ```
 @python
 
-**Ausprobieren:** Vorausschau $L = 0{,}20$ und $0{,}45$ m – wird die Abweichung größer oder kleiner, und was passiert mit $\Delta y$? Erst vorhersagen, dann prüfen.
+**Ausprobieren:** Vorausschau $L = 0{,}20$ und $0{,}45$ m – wird die Abweichung größer oder kleiner, und was passiert mit dem Versatz $\Delta y$ am Roboter? Erst vorhersagen, dann prüfen.
 
-## Baukasten: Ihre eigene Kette
-
-    --{{0}}--
-Hier liegen alle Bausteine aus VL 05 und VL 06 nebeneinander. Je Stufe steht, was hineingeht und was herauskommt, welches Verfahren wir im Detail behandelt haben und welche nur benannt. Entscheidend für eine eigene Kette ist die letzte Spalte: Manche Verfahren verlangen ein bestimmtes Ergebnis der Stufe davor, andere vertragen sich nicht. Und jede Stufe, die Sie bauen, ist wie ein Treiber: Stellen Sie ihr dieselben fünf Fragen wie in VL 04. Für Stufe 8 heißt das zum Beispiel: Sie liefert Meter in base_footprint, aber eine geschätzte Größe, und ihr Wert ist so alt wie das Bild. Ein Kantenbild aus Canny zum Beispiel besteht aus Konturen statt Flächen und braucht ein Closing; wer im Schrägbild bleibt, muss Schwellen, Kerne und Formmerkmale an die Zeile anpassen.
-
-<!-- data-type="none" -->
-| Stufe | Eingang → Ausgang | im Detail · nur benannt | erfordert / verträgt sich nicht mit |
-| :-- | :-- | :-- | :-- |
-| 1 Aufnahme | `CompressedImage` → Bild | dekodieren, fünf Fragen an den Kameratreiber · Rohbild `Image`, geringere Auflösung/Rate | höhere Auflösung → mehr Rechenzeit in allen Stufen |
-| 2 Entzerren | Rohbild → entzerrtes Bild (oder Punkte) | Tabellen + `remap` · `undistortPoints`, Fischauge, gar nicht | braucht $K$, $D$; `undistortPoints` → Stufen 4–7 sehen gekrümmte Linien |
-| 3 Ansicht | entzerrtes Bild → Draufsicht 200 × 280 | $H$ aus Punktpaaren, `warpPerspective` · Schrägbild + Punkte transformieren, $H$ aus $K$ + Montage, ROI | Punktpaar-$H$ braucht entzerrtes Bild; Schrägbild → Schwellen, Kerne, Formmerkmale zeilenabhängig; Keile maskieren |
-| 4 Segmentieren | Bild → Maske oder Kantenbild | Otsu; Sobel, Canny · fester/adaptiver Schwellwert, HSV, lernbasiert | Canny → Konturen statt Flächen, Closing nötig; schwarze Keile verziehen Otsu |
-| 5 Bereinigen | Maske → bereinigte Maske | Opening/Closing · Median/Gauß vorab, Flächenfilter | feste Kerngröße passt nur bei gleicher Linienbreite (Draufsicht) |
-| 6 Zerlegen und auswählen | Maske → Komponenten mit Klasse | Komponenten + Formmerkmale · `findContours`, Sliding Window, Hough | Hough braucht ein Kantenbild; Merkmale in Metern nur in der Draufsicht |
-| 7 Linienmodell | Pixel einer Linie → $\text{spalte} = a \cdot \text{zeile} + b$ | `polyfit` · RANSAC, Hough-Gerade, Parabel/Spline, Tracking | `polyfit` reagiert auf Ausreißer → Stufe 6 muss sauber trennen |
-| 8 Lage in der Spur | Linienmodell → Abweichung in m | Vorausschau · Winkel, mehrere Punkte, Spurmitte aus zwei Linien / einer Linie + halber Breite | Meter nur über Draufsicht oder transformierte Punkte; braucht Spurbreite oder zweite Linie |
-
-**Prüfraster je Stufe** — die fünf Treiberfragen aus VL 04, gestellt an Ihre eigene Stufe, Beispiel Stufe 8:
-
-<!-- data-type="none" -->
-| Frage | Stufe 8: Abweichung in der Vorausschau |
-| :-- | :-- |
-| 1 Rate, Rechenzeit | einmal je Bild, ≈ 20 Hz; ganze Kette ≤ ≈ 49 ms |
-| 2 Stempel | Stempel des Bildes übernehmen — Wert ist ≈ 0,4 s alt |
-| 3 Einheit, Frame | Meter, `base_footprint` |
-| 4 gemessen oder geschätzt | geschätzt: aus Linienmodell und Spurbreite, bei fehlender Linie Rückfall |
-| 5 Unsicherheit | ≈ 1 Draufsicht-Pixel (2,5 mm) nur nah; Streuung über mehrere Bilder messen |
-
-### Hörsaalaufgabe: Eigene Kette skizzieren
+## Ihre Umsetzung
 
     --{{0}}--
-Jetzt sind Sie dran. Skizzieren Sie zu zweit eine Kette von Stufe eins bis acht. Wählen Sie je Stufe ein Verfahren aus dem Baukasten und nennen Sie einen Grund dafür. Jedes Paar nimmt eine der beiden Randbedingungen; sie verändert, welche Wahl sinnvoll ist. Prüfen Sie Ihre Stufen dabei mit dem Prüfraster: Welche Einheit und welchen Frame liefert sie, ist ihr Ergebnis gemessen oder geschätzt, und passt ihre Rechenzeit zusammen mit den anderen in die knapp fünfzig Millisekunden zwischen zwei Bildern? Danach stellen einige Paare ihre Kette vor, und wir vergleichen, wie verschieden die Lösungen ausfallen.
+Im Praktikum bauen Sie diese Kette selbst, und zwar Ihre eigene. Für jede Stufe entscheidet Ihr Team, welches Verfahren es nimmt, und begründet die Wahl. Die Alternativen kennen Sie: für Entzerren, Ansicht und Lage von den Folien heute, für die übrigen Stufen aus der Zusammenfassung von VL 05. Was die Wahl verändert, sind Ihre Randbedingungen: wie viel Rechenzeit bleibt, wie Ihre Strecke aussieht, ob die Mittellinie lange Lücken hat. Prüfen Sie jede Stufe mit dem Prüfraster aus VL 05. Die Tabelle ist eine Vorlage für Ihre Dokumentation. Gut begründet ist eine Kette, wenn sie die vier Punkte unten erfüllt: Meter gibt es erst in Stufe acht, Entzerren und Ansicht passen zusammen, für eine fehlende Linie gibt es einen Rückfall, und jede Wahl ist mit einem Testfall belegt.
 
-**Aufgabe (zu zweit):** je Stufe 1–8 **ein** Verfahren und **ein** Grund — unter einer Randbedingung:
-
-<!-- data-type="none" -->
-| | Randbedingung |
-| :-- | :-- |
-| A | Rechenzeit knapp: Roboterrechner schon zu zwei Dritteln ausgelastet |
-| B | Kurvenstrecke, Mittellinie mit langen Lücken |
+**Im Praktikum entscheidet Ihr Team:** je Stufe **ein** Verfahren und **ein** Grund
 
 <!-- data-type="none" -->
-| Stufe | Ihre Wahl | Grund | Prüfraster: 3 Einheit/Frame · 4 gemessen/geschätzt · 1 Rechenzeit |
-| :-- | :-- | :-- | :-- |
-| 1 Aufnahme | | | |
-| 2 Entzerren | | | |
-| 3 Ansicht | | | |
-| 4–7 (VL 05) | | | |
-| 8 Lage in der Spur | | | |
+| Stufe | Alternativen | Ihre Wahl · Grund |
+| :-- | :-- | :-- |
+| 1 Aufnahme | Zusammenfassung VL 05 | |
+| 2 Entzerren | „Weitere Verfahren zum Entzerren“ | |
+| 3 Ansicht | „Weitere Verfahren für die Ansicht“ | |
+| 4–7 Segmentieren … Linienmodell | Zusammenfassung VL 05 | |
+| 8 Lage in der Spur | „Weitere Verfahren für die Lage in der Spur“ | |
 
-**Danach:** Kette in zwei Sätzen vorstellen — was hat die Randbedingung verändert, passt die Summe der Rechenzeiten in ≈ 49 ms?
+**Was Ihre Wahl verändert**
+
++ Rechenzeit: ≈ 49 ms je Bild für die **ganze** Kette – teilt sich der Rechner die Arbeit, deutlich weniger
++ Strecke: Kurven, lange Lücken in der Mittellinie, Licht
++ je Stufe das Prüfraster (VL 05): Einheit/Frame · gemessen/geschätzt · Rechenzeit
+
+**Gut begründet, wenn**
+
++ Meter erst in Stufe 8 – davor Pixel im gemeinsamen Format
++ Stufen 2 und 3 passen zusammen: beide fürs ganze Bild oder beide nur für Punkte
++ für eine fehlende Linie gibt es einen Rückfall
++ jede Wahl ist mit einem Testfall belegt (VL 05: „Die eigene Kette testen“)
 
 ## Zusammenfassung
 
     --{{0}}--
-Fassen wir zusammen. Die Kamera bildet die Welt nach dem Lochkameramodell ab, dabei geht die Tiefe verloren. Die Linse verbiegt das Bild zusätzlich, besonders am Rand. Mit der Kalibrierung messen wir K und D, mit Nachschlagetabellen entzerren wir jedes Bild in gut einer Millisekunde. Weil die Fahrbahn eben ist, holt die Homographie die verlorene Information für alle Punkte auf dem Boden zurück. Aus dem Linienmodell wird mit der Spurbreite die Lage in der Spur. Für jede der drei Stufen kennen Sie ein Verfahren im Detail und weitere mit ihren Stärken und Schwächen. Zurück zur Leitfrage: Im Rohbild war die Spur unten fast sechshundert Pixel breit, oben gut hundertfünfzig. In der Draufsicht ist sie überall achtundachtzig Pixel breit, und die Lage der Spurmitte in Zeile 128 sagt in Zentimetern, wie weit der Roboter dreißig Zentimeter voraus neben ihr steht. Eine solche Zahl liefert Ihre Spurerkennung in P 3; auf welchem Weg, entscheidet Ihr Team.
+Fassen wir zusammen. Die Kamera bildet die Welt nach dem Lochkameramodell ab, dabei geht die Tiefe verloren. Die Linse verbiegt das Bild zusätzlich, besonders am Rand. Mit der Kalibrierung messen wir K und D, mit Nachschlagetabellen entzerren wir jedes Bild in gut einer Millisekunde. Weil die Fahrbahn eben ist, holt die Homographie die verlorene Information für alle Punkte auf dem Boden zurück. Aus dem Linienmodell wird mit der Spurbreite die Lage in der Spur. Für jede der drei Stufen kennen Sie ein Verfahren im Detail und weitere mit ihren Stärken und Schwächen. Zurück zur Leitfrage: Im Rohbild war die Spur unten fast sechshundert Pixel breit, oben gut hundertzwanzig. In der Draufsicht ist sie überall achtundachtzig Pixel breit, und die Lage der Spurmitte in Zeile 128 sagt in Zentimetern, wie weit der Roboter dreißig Zentimeter voraus neben ihr steht. Eine solche Zahl liefert Ihre Spurerkennung im Praktikum; auf welchem Weg, entscheidet Ihr Team.
 
 <!-- data-type="none" -->
-| Begriff              | In einem Satz                                                                     | Wieder in      |
-| :------------------- | :-------------------------------------------------------------------------------- | :------------- |
-| Lochkameramodell     | $u = f_x X/Z + c_x$ — Punkte auf einem Sehstrahl landen auf demselben Pixel        | P 2            |
-| Kamera-Matrix $K$    | Brennweite in Pixeln und Hauptpunkt                                                | Ü 4, P 2       |
-| Verzeichnung $D$     | Linse verbiegt mit $r^2$, $r^4$, …; $k_1 < 0$ tonnenförmig                         | Ü 4, P 2       |
-| Kalibrierung         | $K$ und $D$ aus vielen Schachbrettlagen; Reprojektionsfehler prüfen                | Ü 4, P 2       |
-| Entzerren            | Tabellen einmal berechnen (`initUndistortRectifyMap`), dann `remap` (≈ 1,3 ms)     | P 2            |
-| Homographie $H$      | $3 \times 3$, bildet eine Ebene ab; 4 Punktpaare, `findHomography`                 | P 2            |
-| Draufsicht           | gemeinsames Format 200 × 280, 400 px/m; gilt nur für Bodenpunkte und feste Kamera  | P 2, P 3       |
-| Vorausschau          | Abweichung $= \Delta y/\cos\psi + L\tan\psi$ — Versatz + Blickrichtung             | P 3, Block 5   |
-| Spurmitte            | zwei Linien mitteln oder eine Linie + halbe Spurbreite                             | P 3            |
-| Weitere Verfahren    | je Stufe abwägen: Punkte statt Bild, Schrägbild statt Draufsicht, Winkel statt Abstand | P 2, P 3   |
+| Begriff              | In einem Satz                                                                     |
+| :------------------- | :-------------------------------------------------------------------------------- |
+| Lochkameramodell     | $u = f_x X/Z + c_x$ — Punkte auf einem Sehstrahl landen auf demselben Pixel        |
+| Kamera-Matrix $K$    | Brennweite in Pixeln und Hauptpunkt                                                |
+| Verzeichnung $D$     | Linse verbiegt mit $r^2$, $r^4$, …; $k_1 < 0$ tonnenförmig                         |
+| Kalibrierung         | $K$ und $D$ aus vielen Schachbrettlagen; Reprojektionsfehler prüfen                |
+| Entzerren            | Tabellen einmal berechnen (`initUndistortRectifyMap`), dann `remap` (≈ 1,3 ms)     |
+| Homographie $H$      | $3 \times 3$, bildet eine Ebene ab; 4 Punktpaare, `findHomography`                 |
+| Draufsicht           | gemeinsames Format 200 × 280, 400 px/m; gilt nur für Bodenpunkte und feste Kamera  |
+| Vorausschau          | Abweichung hängt vom Messort ab: Versatz + Blickrichtung                          |
+| Spurmitte            | zwei Linien mitteln oder eine Linie + halbe Spurbreite                             |
+| Weitere Verfahren    | je Stufe abwägen: Punkte statt Bild, Schrägbild statt Draufsicht, Winkel statt Abstand |
 
-**Zurück zur Leitfrage:** Spurbreite im Rohbild 600 → 150 px, in der Draufsicht überall $0{,}22 \cdot 400 = 88$ px
+**Zurück zur Leitfrage:** Spurbreite im Rohbild 600 → 120 px, in der Draufsicht überall $0{,}22 \cdot 400 = 88$ px
 
-+ **Ü 4:** an vorgegebenen Bildern kalibrieren, Bildknoten schreiben, `cameracalibrator` ausprobieren
-+ **P 2, P 3:** eigene Kette aus den Bausteinen von VL 05 und VL 06, Wahl begründen
++ **Übung und Praktikum:** kalibrieren, Bildknoten schreiben, eigene Kette aus den Bausteinen von VL 05 und VL 06 bauen und begründen
 
 ## Aufgabe der Woche
 
     --{{0}}--
-Die Aufgaben dieser Woche sind kurz. Wenn Sie sie lösen, haben Sie drei Grundrechnungen im Kopf: ein Punkt ins Bild, ein Bodenpunkt in die Draufsicht und die Reihenfolge der Brettecken. Die vierte Aufgabe führt Ihre Kettenskizze aus der Hörsaalaufgabe weiter, die Selbstkontrolle prüft, ob Sie Ihre Wahl begründen können.
+Die Aufgaben dieser Woche sind kurz. Wenn Sie sie lösen, haben Sie drei Grundrechnungen im Kopf: ein Punkt ins Bild, ein Bodenpunkt in die Draufsicht und ein Bildpunkt durch die Homographie. Die vierte zeigt mit dem Skript, warum die Abweichung vom Messort abhängt. Die fünfte bereitet Ihre Umsetzung im Praktikum vor, die Selbstkontrolle prüft, ob Sie Ihre Wahl begründen können.
 
 1. **Von Hand projizieren:** Mit $f_x = f_y = 530$, $c_x = 318$, $c_y = 243$ — wo landet der Punkt $X = -0{,}2$ m, $Y = 0{,}1$ m, $Z = 0{,}8$ m? Ist er im Bild (640 × 480)?
 2. **Draufsicht** (gemeinsames Format): Die Mittellinie liegt 0,40 m vor dem Roboter bei $y = +0{,}11$ m. Welche (Spalte, Zeile) hat sie?
-3. **Brettecken:** Brett mit $4 \times 3$ inneren Ecken, Feldgröße 3 cm, nächste Reihe bei 0,20 m. Bodenpunkte aller 12 Ecken in der Reihenfolge des durchgerechneten Beispiels (Reihe $j = 0$ zuerst, darin von rechts nach links). Liegt die Brettmitte auf $y = 0$?
-4. **Kette begründen:** Spielen Sie Ihre Skizze aus der Hörsaalaufgabe für eine **zweite** Randbedingung durch. Welche Stufen ändern sich?
-5. Selbstkontrolle auf der nächsten Folie bearbeiten.
+3. **Ein Punkt durch $H$:** Rechnen Sie mit $H$ von der Folie „Ein Punkt durch H“ das Pixel $(318, 200)$ des entzerrten Bilds in die Draufsicht und in Meter um. Liegt $w$ zwischen den Werten für „nah“ und „fern“ – und warum?
+4. **Messort:** Führen Sie `lage.py` (Folie „Lage nachrechnen“) mit $L = 0{,}20$, $0{,}30$ und $0{,}45$ m aus. Wie ändert sich die Abweichung, wie $\Delta y$ – und warum? Deuten Sie das Ergebnis mit der Messort-Tabelle.
+5. **Umsetzung vorbereiten:** Füllen Sie die Tabelle von der Folie „Ihre Umsetzung“ für Ihre Strecke aus – je Stufe eine Wahl und ein Grund. Welche Stufe ist am unsichersten, und mit welchem Testfall prüfen Sie sie?
+6. Selbstkontrolle auf der nächsten Folie bearbeiten.
 
 <details>
-<summary>Lösungen zu 1–3 anzeigen</summary>
+<summary>Lösungen zu 1–4 anzeigen</summary>
 
 **1.** $u = 530 \cdot (-0{,}25) + 318 = 185{,}5$, $v = 530 \cdot 0{,}125 + 243 = 309{,}25$ — ja, im Bild.
 
 **2.** Spalte $= (0{,}35 - 0{,}11) \cdot 400 = 96$, Zeile $= (0{,}62 - 0{,}40) \cdot 400 = 88$, also $(96, 88)$.
 
-**3.** $y$ läuft über $-0{,}045;\ -0{,}015;\ 0{,}015;\ 0{,}045$, $x$ über $0{,}20;\ 0{,}23;\ 0{,}26$. Erste Ecke $(0{,}20;\ -0{,}045)$, letzte $(0{,}26;\ 0{,}045)$. Mittelwert der $y$-Werte: 0 — ja.
+**3.** $H \cdot (318;\ 200;\ 1) \approx (359{,}1;\ 304{,}7;\ 2{,}56)$, durch $w$ geteilt: Spalte $\approx 140{,}3$, Zeile $\approx 119{,}0$. In Meter: $x = 0{,}62 - 119{,}0/400 \approx 0{,}32$ m, $y = 0{,}35 - 140{,}3/400 \approx 0{,}00$ m – mittig vor dem Roboter. $w = 2{,}56$ liegt zwischen 3,35 (nah, Zeile 300) und 1,93 (fern, Zeile 118,6), weil $w \approx 1 + 0{,}0078\,v$ nur von der Bildzeile abhängt.
+
+**4.** Abweichung $+0{,}8$ / $+1{,}9$ / $+3{,}5$ cm, $\Delta y = -1{,}3$ cm bleibt. Der Roboter steht etwas rechts der Spurmitte, schaut aber um $\psi = 6°$ nach links; je weiter voraus man misst, desto stärker zählt die Blickrichtung ($L \tan\psi$). Am Roboter selbst ändert sich nichts – $\Delta y$ hängt nicht von $L$ ab.
 
 </details>
 

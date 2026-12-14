@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.3.0
+version:  0.3.1
 language: de
 narrator: Deutsch Female
 
@@ -24,7 +24,7 @@ import:  https://github.com/liascript/CodeRunner
 | **Veranstaltung:**   | @config.lecture                                                                                                       |
 | **Semester**         | @config.semester                                                                                                      |
 | **Hochschule:**      | `Technische Universität Freiberg`                                                                                     |
-| **Inhalte:**         | `LiDAR-Pipeline, Laufzeitmessung, LaserScan und fünf Fragen an den Treiber, Scan in Roboterkoordinaten, Fehlerbilder, Filtern, Sprungabstand (fest und adaptiv), Split-and-Merge, Konsens, Breite eines Segments, Varianten vergleichen` |
+| **Inhalte:**         | `LiDAR-Pipeline, Laufzeitmessung, LaserScan und fünf Fragen an den Treiber, Scan in Roboterkoordinaten, Fehlerbilder, Filtern, Sprungabstand (fest und adaptiv), Split-and-Merge, Konsens, Breite eines Segments, die eigene Kette testen` |
 | **Link auf GitHub:** | https://github.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/blob/master/07_LiDAR/07_LiDAR.md |
 | **Autoren**          | @author                                                                                                               |
 
@@ -235,6 +235,15 @@ flowchart LR
   style M fill:#ffa600,stroke:#b37400,color:#000
 ```
 
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 1:** Abstände, deren Winkel, Takt und Gültigkeit wir kennen
+
++ Eingang: Messkopf → Ausgang: `/scan`, $r_i$ je Index, Winkel aus `angle_min` + $i$ · `angle_increment`
++ gut, wenn: die fünf Fragen beantwortet sind und ungültige Werte (`inf`, `NaN`) erkannt werden
+
+</div>
+
 $$
 r = \tfrac12\,c\,t \qquad c \approx 3 \cdot 10^8\ \text{m/s}
 $$
@@ -414,6 +423,15 @@ flowchart LR
   P -.-> O
   style K fill:#ffa600,stroke:#b37400,color:#000
 ```
+
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 2:** Wo liegt jeder Punkt relativ zum Roboter?
+
++ Eingang: $r$, $\varphi$ im Frame `laser` → Ausgang: Punkte $(x, y)$ in `base_footprint`, in m
++ gut, wenn: ein nachgemessener Punkt an der richtigen Stelle landet – Drehung `base_scan → laser` geprüft
+
+</div>
 
 <section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
 
@@ -688,6 +706,15 @@ flowchart LR
   style F fill:#ffa600,stroke:#b37400,color:#000
 ```
 
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 3:** Welche Werte gelten, und welche brauchen wir?
+
++ Eingang: alle Punkte des Umlaufs → Ausgang: Maske gültig und im Ausschnitt, jeder Index bleibt
++ gut, wenn: kein ungültiger Wert durchrutscht und nichts Wichtiges vor dem Roboter wegfällt
+
+</div>
+
 ```python -hilfe.py
 import urllib.request
 import numpy as np
@@ -843,6 +870,15 @@ flowchart LR
   P -.-> O
   style S fill:#ffa600,stroke:#b37400,color:#000
 ```
+
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 4:** Welche Punkte gehören zu einem Gegenstand?
+
++ Eingang: gefilterte Punkte in Scanreihenfolge → Ausgang: Segmente
++ gut, wenn: ein Gegenstand ein Segment ergibt – nah nicht zerrissen, fern nicht verschmolzen
+
+</div>
 
 **Fester Sprungabstand**
 
@@ -1020,6 +1056,15 @@ flowchart LR
   style G fill:#ffa600,stroke:#b37400,color:#000
 ```
 
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 5:** Welche Form hat ein Segment?
+
++ Eingang: Punkte eines Segments → Ausgang: Linienstücke mit Lage, Richtung und Länge
++ gut, wenn: die Gerade auf der Wand liegt und die Länge stimmt
+
+</div>
+
 + aus Segmenten werden Formen: Linien, Ecken, Kreise
 + Wände und Kisten bestehen aus Linien
 + heute im Detail: Split-and-Merge und die Gerade durch ein Teilstück
@@ -1154,7 +1199,8 @@ Zum Schluss bekommt jedes Teilstück eine Ausgleichsgerade über alle seine Punk
 + Wand direkt vor dem Roboter: $x$ = konst. → scheitert
 + VL 05 wählte `spalte = f(zeile)` – im Scan gibt es keine feste Richtung
 + **orthogonal:** Abstand senkrecht zur Geraden minimieren
-+ Lösung: Hauptachse der Punktwolke, wie „Orientierung einer Komponente“ in VL 05
++ Lösung: Hauptachse der Punktwolke, wie „Orientierung einer Komponente“ in VL 05 – als Gerade in Hesse-Form wie in Stufe 7 (VL 05)
++ Konvention im Scan: $d \ge 0$, Normale vom Roboter weg – „nach links“ aus VL 05 versagt bei einer Wand quer vor dem Roboter
 
 ```python -hilfe.py
 import urllib.request
@@ -1235,7 +1281,7 @@ zeige("gerade.png", ("Wandstück 408–434", seg[:, 0], seg[:, 1]),
 **Ausprobieren:** Vorhersage: `drehung = 4` stellt die Wand genau quer zur Fahrtrichtung. Was liefert dann `polyfit`, was die Hauptachse? Erst schätzen, dann prüfen.
 
     --{{0}}--
-Welche Ausgleichsgerade? In VL 05 haben Sie np.polyfit verwendet und dabei die Spalte als Funktion der Zeile gewählt, weil die Linien immer ungefähr in Fahrtrichtung lagen. Im Scan gibt es keine solche Vorzugsrichtung. Steht eine Wand genau vor dem Roboter, ist x für alle Punkte fast gleich, und eine Funktion y von x existiert nicht. Wir messen den Abstand deshalb senkrecht zur Geraden. Die Lösung kennen Sie schon: Es ist die Hauptachse der Punktwolke, der Eigenvektor zum größten Eigenwert der Kovarianzmatrix, genau wie bei der Orientierung einer Komponente in VL 05. Der andere Eigenvektor ist die Normale; mit ihr messen Sie den Abstand jedes Punkts zur Geraden. Streng optimal ist diese Gerade nur bei gleichem Rauschen in allen Richtungen; beim LiDAR liegt das Rauschen längs des Strahls, für unsere Zwecke reicht sie trotzdem.
+Welche Ausgleichsgerade? In VL 05 haben Sie gesehen, dass np.polyfit nur mit einer festen Richtung funktioniert, und deshalb die Hauptachse in Hesse-Form genommen. Im Scan gibt es nicht einmal eine Vorzugsrichtung. Steht eine Wand genau vor dem Roboter, ist x für alle Punkte fast gleich, und eine Funktion y von x existiert nicht. Wir messen den Abstand deshalb senkrecht zur Geraden. Die Lösung kennen Sie schon: Es ist die Hauptachse der Punktwolke, der Eigenvektor zum größten Eigenwert der Kovarianzmatrix, genau wie bei der Orientierung einer Komponente in VL 05. Der andere Eigenvektor ist die Normale; mit ihr messen Sie den Abstand jedes Punkts zur Geraden. Eine Konvention ändert sich: In VL 05 zeigte die Normale nach links. Bei einer Wand quer vor dem Roboter springt diese Wahl von Scan zu Scan zwischen null und hundertachtzig Grad. Im Scan lässt man die Normale deshalb vom Roboter weg zeigen, dann ist d immer positiv, der Abstand der Wand. Streng optimal ist diese Gerade nur bei gleichem Rauschen in allen Richtungen; beim LiDAR liegt das Rauschen längs des Strahls, für unsere Zwecke reicht sie trotzdem.
 
 ### Konsens: Ausblick auf RANSAC
 
@@ -1336,6 +1382,15 @@ flowchart LR
   style O fill:#ffa600,stroke:#b37400,color:#000
 ```
 
+<div style="border-left: 5px solid #ffa600; background: rgba(255, 166, 0, 0.12); padding: 4px 16px; border-radius: 4px; margin: 8px 0;">
+
+**Ziel Stufe 6:** Was folgt für den Roboter?
+
++ Eingang: Segmente und ihre Modelle → Ausgang: Objekt mit Abstand, Breite, Klasse – etwa ein Hindernis im Fahrschlauch
++ gut, wenn: der Abstand innerhalb der Fehlergrenze liegt und ein Ausreißer keinen Alarm auslöst
+
+</div>
+
 ![Ausschnitt um eine 20 cm breite Box in 2 m Entfernung: Strahlen im Abstand von 2,5 cm treffen ihre Vorderseite in orangen Punkten; die äußersten Treffer liegen 17,6 cm auseinander, die wahre Breite ist 20 cm; Strahlen links und rechts verfehlen die Box](images/segment_breite.png "Breite aus den Randpunkten: 20-cm-Box in 2 m (erzeugte Darstellung).")
 
 + Abstand: nächster Punkt des Segments in `base_footprint`
@@ -1376,7 +1431,7 @@ $r\,\Delta\varphi = 3{,}8$ cm. Die wahren Kanten liegen bis zu einen Strahlabsta
 
 </details>
 
-## Varianten vergleichen
+## Die eigene Kette testen
 
 ```mermaid @mermaid
 flowchart LR
@@ -1393,16 +1448,40 @@ flowchart LR
   style P fill:#ffa600,stroke:#b37400,color:#000
 ```
 
-+ **Kontrollbild:** RViz mit `LaserScan` und eigenen Markern oder Plot in `base_footprint` – Segmente farbig
-+ **Testfälle:** Glas, Spiegel, schwarze und weiße Box, schräge Platte, Hindernis unter der Scanebene
-+ dazu: zwei Boxen dicht, Box vor Wand, Figur in 1/2/4 m, Drehen
-+ **Kennzahl:** erkannt in $n$ von $N$ Scans, Fehlalarme, Abstandsfehler, Rechenzeit (< 100 ms)
-+ **stufenweise:** nur eine Stufe variieren, die übrigen gleich lassen
+**Fünf Schritte wie in VL 05 – was beim LiDAR anders ist**
+
+<!-- data-type="none" -->
+| Schritt | beim LiDAR |
+| :------ | :--------- |
+| 1 Testdaten | Testscans aus der Aufnahme (`scan.npz`), mehrere je Fall; dazu ein leerer Gang – sonst keine Fehlalarme |
+| 2 Referenz | Zollstock statt Klickpunkte: Hindernis ja/nein, Abstand, Breite |
+| 3 Stufe für Stufe | Segmente farbig im Plot in `base_footprint`; oft genügt ein Knoten von `/scan` bis zum Hindernis |
+| 4 Parameter | `fenster`, `x_max_m`, `lam_grad`, `eps_m` – Einheit im Namen |
+| 5 Bewerten | vier Ausgänge statt $\Delta\theta$, $\Delta d$: erkannt, übersehen, Fehlalarm, frei |
+
++ Fälle: die Fehlerbilder (Glas, Spiegel, schwarz, schräg, unter der Scanebene), zwei Boxen dicht, Box vor Wand, Figur in 1/2/4 m, Drehen
++ Bezugspunkt: Der Scanner sitzt 3,2 cm hinter der Robotermitte → vom Zollstockmaß abziehen (`tf2_echo base_footprint laser`)
+
+    {{1}}
+************************************************************
+
+**Prüfraster je Stufe: die fünf Treiberfragen aus VL 04**
+
+1. Rechenzeit: ganze Kette < 100 ms je Scan (10 Hz)
+2. Stempel: Segmente und Objekte tragen `msg.header.stamp`
+3. Einheit, Frame: Index, `laser` oder `base_footprint`?
+4. gemessen oder geschätzt – Segmente geschätzt, aufgefüllte Fächer zählen nicht
+5. Unsicherheit – z. B. liegt die wahre Segmentgrenze bis zu $r\,\Delta\varphi$ weiter außen
+
+************************************************************
 
     --{{0}}--
-Wie entscheiden Sie zwischen Verfahren? Wie bei der Kamera mit drei Werkzeugen. Ein Kontrollbild zeigt, was Ihre Kette erkannt hat, in RViz mit eigenen Markern oder als Plot im Roboter-Frame. Testfälle legen fest, woran sich eine Lösung messen lassen muss: die Fehlerbilder von vorhin, dazu Situationen, die Stufe vier herausfordern, wie zwei Boxen dicht nebeneinander oder eine Box vor einer Wand. Eine Kennzahl macht den Vergleich ehrlich: wie oft erkannt, wie viele Fehlalarme, wie groß der Abstandsfehler gegen einen Zollstock, und ob die Rechenzeit in die hundert Millisekunden zwischen zwei Scans passt. Und vergleichen Sie stufenweise: Ändern Sie nur eine Stufe und lassen Sie die übrigen gleich. Sonst wissen Sie nicht, welche Änderung gewirkt hat.
+Wie Sie Ihre Kette testen, kennen Sie aus VL 05: Testdaten nach Fällen, eine Referenz, Stufe für Stufe, Parameter statt Konstanten und ein Skript, das alles bewertet. Beim LiDAR ändert sich wenig, aber an den entscheidenden Stellen. Nehmen Sie je Fall mehrere Scans, denn jeder Umlauf rauscht anders, und nehmen Sie einen leeren Gang auf, sonst sehen Sie nie einen Fehlalarm. Die Referenz ist einfacher als bei der Kamera: Sie messen mit dem Zollstock nach, ob und wo das Hindernis steht und wie breit es ist. Achten Sie auf den Bezugspunkt: Der Scanner sitzt 3,2 Zentimeter hinter der Mitte, ein Hindernis ist von der Mitte aus also 3,2 Zentimeter näher. Das Kontrollbild ist ein Plot der farbigen Segmente im Roboter. Ein Scan ist klein und die Kette schnell, oft genügt deshalb ein einziger Knoten. Schreiben Sie bei den Parametern die Einheit in den Namen; Lambda in Grad und Epsilon in Metern sind schnell verwechselt. Und bewertet wird nicht ein Winkel und ein Abstand, sondern einer von vier Ausgängen.
 
-### Stufenweise: Stufe 4 fest gegen ABD
+    --{{1}}--
+Die fünf Fragen aus VL 04 sind auch hier Ihr Prüfraster, gestellt an jede Stufe, die Sie selbst schreiben. Rechnet sie schnell genug? Bei zehn Scans pro Sekunde hat die ganze Kette hundert Millisekunden. Reicht sie den Zeitstempel des Scans weiter? Liefert sie Indizes, Punkte im Sensor oder Punkte im Roboter? Ist ihr Ergebnis gemessen oder geschätzt? Ein Segment ist immer eine Schätzung, und aufgefüllte Fächer sind keine Messung. Und wie unsicher ist es? Eine Segmentgrenze kennen Sie nur auf einen Strahlabstand genau, und zwar einseitig: Die wahre Kante liegt bis zu einen Strahlabstand weiter außen.
+
+### Beispiel: nur Stufe 4 tauschen
 
 <section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
 
@@ -1424,28 +1503,46 @@ Wie entscheiden Sie zwischen Verfahren? Wie bei der Kamera mit drei Werkzeugen. 
 + gezählt wird, was Stufe 4 entscheidet: Paare richtig getrennt oder verbunden
 + fest 0,10 m: zerhackt die schräge Wand
 + ABD: verschmilzt die fernen Boxen
-+ größter Sprung ≈ 26 cm < $D_\text{max}$ ≈ 36 cm (≈ 4,5 m)
++ ferne Boxen in ≈ 4,5 m: größter Nachbarabstand 26 cm < $D_\text{max}$ ≈ 36 cm → verbunden (Lücke selbst nur 15 cm)
 
 **Frage an Sie:** Sie haben zwei Varianten. Welcher Testfall könnte Ihre Lieblingsvariante widerlegen?
 
     --{{0}}--
 Ein Beispiel für einen stufenweisen Vergleich, an einer erzeugten Szene: dieselben Punkte, dieselben Stufen eins bis drei, nur Stufe vier verschieden. Gezählt wird nur, was diese Stufe entscheidet: Sind die Paare richtig getrennt oder verbunden? Der feste Sprungabstand trennt die nahen Boxen, zerhackt aber die schräge Wand in Einzelpunkte. Der adaptive Sprungabstand hält die Wand zusammen, verschmilzt dafür die beiden fernen Boxen. Der größte Sprung zwischen ihnen ist mit etwa 26 Zentimetern kleiner als die Schwelle von 36 Zentimetern in viereinhalb Metern. Achtung: Verglichen wird der Abstand benachbarter Punkte, nicht die Breite der Lücke. Hier ist der Sprung sogar größer als die Lücke von fünfzehn Zentimetern, weil ein Strahl die Seitenwand der zweiten Box trifft. Keine Variante gewinnt überall, und genau das machen die Testfälle sichtbar. Diese Szene ist erzeugt; an echten Daten wiederholen Sie den Vergleich mit der Aufnahme lidar_fehlerbilder. Und jetzt eine Frage an Sie: Sie haben eine Lieblingsvariante. Welcher Testfall könnte sie widerlegen? Suchen Sie genau diesen Fall, bevor Sie sich entscheiden.
 
-### Prüfraster: fünf Fragen je Stufe
+### Automatisch bewerten
 
-<!-- data-type="none" -->
-| Frage (VL 04) | an Ihre eigene Stufe | Beispiel Stufe 4 |
-| :------------ | :------------------- | :--------------- |
-| 1 Rate, Rechenzeit | passt die Stufe ins Budget? | ganze Kette < 100 ms je Scan |
-| 2 Stempel | reicht sie den Stempel des Scans weiter? | Segmente tragen `msg.header.stamp` |
-| 3 Einheit, Frame | Index, `laser` oder `base_footprint`? | Grenzen als Index oder Punkte in Metern |
-| 4 gemessen oder geschätzt? | was ist Messung, was Modell? | Segmente geschätzt; aufgefüllte Fächer zählen nicht |
-| 5 Unsicherheit | wie unsicher ist der Ausgang? | wahre Grenze bis zu $r\,\Delta\varphi$ weiter außen |
+```python
+import csv, time
+import numpy as np
+from hindernis import kette           # Ihre Stufen 2–6 als eine Funktion: (r, phi) → (Abstand, Breite) oder None
 
-+ **Kontrollbild** je Variante: farbige Segmente zeigen Zerhacken und Verschmelzen sofort
+with open("testscans/referenz.csv") as f:              # z. B. box_1m_01.npz,ja,1.02,0.30 (m, ab Robotermitte)
+    referenz = list(csv.DictReader(f))
+
+for z in referenz:
+    daten = np.load("testscans/" + z["scan"])
+    t0 = time.perf_counter()
+    ergebnis = kette(daten["r"], daten["phi"])
+    ms = (time.perf_counter() - t0) * 1000
+    soll = z["hindernis"] == "ja"
+    if ergebnis is None:
+        print(f"{z['scan']:16s} {'übersehen' if soll else 'frei, richtig'}  {ms:5.1f} ms")
+    elif not soll:
+        print(f"{z['scan']:16s} Fehlalarm  {ms:5.1f} ms")
+    else:
+        da = (ergebnis[0] - float(z["abstand"])) * 100
+        db = (ergebnis[1] - float(z["breite"])) * 100
+        print(f"{z['scan']:16s} Δa = {da:+5.1f} cm  Δb = {db:+5.1f} cm  {ms:5.1f} ms")
+```
+
++ Kennzahl: erkannt in $n$ von $N$, Fehlalarme in leeren Scans, Abstandsfehler $\Delta a$, Rechenzeit < 100 ms
++ Breite meist zu klein, bis zu $2\,r\,\Delta\varphi$: je Seite liegt die wahre Grenze bis zu einem Strahlabstand weiter außen
++ Glas, Spiegel, unter der Scanebene: „übersehen“ ist hier das erwartete Versagen des Sensors – notieren, nicht wegparametrieren
++ nach jeder Änderung alle Scans – so fällt auf, wenn eine Verbesserung einen anderen Fall verschlechtert
 
     --{{0}}--
-Die fünf Fragen aus VL 04 sind auch hier Ihr Prüfraster, gestellt an jede Stufe, die Sie selbst schreiben. Rechnet sie schnell genug? Bei zehn Scans pro Sekunde hat die ganze Kette hundert Millisekunden. Reicht sie den Zeitstempel des Scans weiter? Liefert sie Indizes, Punkte im Sensor oder Punkte im Roboter? Ist ihr Ergebnis gemessen oder geschätzt? Ein Segment ist immer eine Schätzung, und aufgefüllte Fächer sind keine Messung. Und wie unsicher ist es? Eine Segmentgrenze kennen Sie nur auf einen Strahlabstand genau, und zwar einseitig: Die wahre Kante liegt bis zu einen Strahlabstand weiter außen.
+Der letzte Schritt macht den Vergleich ehrlich. Ein Skript lädt jeden Testscan, ruft Ihre Kette auf und vergleicht mit dem Zollstock; die Referenz steht je Scan in einer Zeile einer CSV-Datei. Vier Ausgänge sind möglich: richtig erkannt mit einem Abstandsfehler, übersehen, Fehlalarm oder richtig frei. Dazu kommt die Rechenzeit. Rechnen Sie bei der Breite mit einem zu kleinen Wert, denn die äußersten Strahlen treffen das Objekt meist nicht genau an seiner Kante, und das auf beiden Seiten: bis zu zwei Strahlabstände fehlen. Und bei Glas, Spiegel und Hindernissen unter der Scanebene ist „übersehen“ das erwartete Ergebnis. Der Sensor sieht sie nicht, und keine Schwelle der Welt ändert das. Notieren Sie diese Fälle als Grenze Ihres Systems, statt Parameter so lange zu drehen, bis ein einzelner Testscan zufällig passt. Lassen Sie das Skript nach jeder Änderung laufen.
 
 ## Zusammenfassung und Ausblick
 
@@ -1510,7 +1607,7 @@ flowchart LR
 + jeder Filter hat eine Fensterbreite – sie muss zur kleinsten Objektgröße passen
 + ABD ersetzt eine Schwelle in Metern durch einen begründeten Winkel $\lambda$
 + Breite aus Randpunkten ist um bis zu $2\,r\,\Delta\varphi$ zu klein
-+ Varianten stufenweise vergleichen: Kontrollbild, Testfälle, Kennzahl, fünf Fragen
++ die eigene Kette testen wie in VL 05 – Referenz mit dem Zollstock, vier Ausgänge, erwartetes Versagen notieren
 
     --{{0}}--
 Aus dem Messwert und seinem Index wird ein Winkel, daraus ein Punkt im Roboter, aus Nachbarpunkten ein Segment, aus dem Segment eine Linie mit Abstand und Breite. Jede dieser Zahlen hat eine Unsicherheit: bis zu drei Zentimeter im Abstand und an jeder Kante bis zu einen Strahlabstand nach außen. Und wann trauen Sie dem Wert nicht? Bei Glas, Spiegeln, dunklen und schrägen Flächen, an Kanten, bei schmalen Objekten in der Ferne, beim Drehen und bei allem, was unter der Scanebene liegt. Welche Kette Sie bauen, entscheidet Ihr Team, und welche besser ist, entscheiden Testfälle.
