@@ -525,7 +525,7 @@ BRAUCHEN = {
     "01": ["tbtopics", "msgdef", "openloop", "pose", "quaternion", "tftree", "frameid", "rosbag"],
 }
 # Begriffe eines Termins erscheinen in der Karte erst nach ihm (sonst nur mit „Ausblick“)
-FREIGEGEBEN = {"00", "03", "ue1", "04", "02", "ue2"}
+FREIGEGEBEN = {"00", "03", "ue1", "04", "02", "ue2", "p1", "01", "05", "06"}
 
 kern.erzeuge(
     repo=os.path.dirname(HIER), kurs=KURS, termine=T, bloecke=BLOECKE, linien=LINIEN,
