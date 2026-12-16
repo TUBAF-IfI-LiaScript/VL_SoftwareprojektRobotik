@@ -2,7 +2,7 @@
 
 author:   Sebastian Zug & Georg Jäger & Claude Code (Opus 5.5) mit LiaScript Teaching-Agent
 email:    sebastian.zug@informatik.tu-freiberg.de & Georg.Jaeger@informatik.tu-freiberg.de
-version:  0.3.1
+version:  0.3.2
 language: de
 narrator: Deutsch Female
 
@@ -32,7 +32,7 @@ import:  https://github.com/liascript/CodeRunner
 
 **Zielstellung der heutigen Veranstaltung** — nach dieser Vorlesung können Sie
 
-+ das Messprinzip eines rotierenden Laufzeit-LiDAR erklären ($r = \tfrac12 c\,t$, 15 mm ↔ 100 ps), eine `LaserScan`-Nachricht lesen – Index → Winkel, ungültige Werte, Felder, die nicht zum Datenblatt passen – und dem LiDAR-Treiber die fünf Fragen aus VL 04 stellen,
++ das Messprinzip eines rotierenden Laufzeit-LiDAR erklären ($r = \tfrac12 c\,t$, 2 mm ↔ 13 ps), eine `LaserScan`-Nachricht lesen – Index → Winkel, ungültige Werte, Felder, die nicht zum Datenblatt passen – und dem LiDAR-Treiber die fünf Fragen aus VL 04 stellen,
 + einen Scan in kartesische Punkte umrechnen und in `base_footprint` überführen – von Hand für einen Punkt und mit NumPy für den ganzen Scan – und die Bewegungsverzerrung eines Umlaufs abschätzen,
 + typische Fehlerbilder (Glas, Spiegel, dunkle und schräge Flächen, Kanten-Mischpunkte, Lücken durch den Strahlabstand, Objekte unterhalb der Scanebene) an einem Scan erkennen und ihre Ursache benennen,
 + eine Schwelle für das Zerlegen in Segmente aus Strahlabstand, Einfallswinkel und Rauschen herleiten (fester und adaptiver Sprungabstand) und auf Beispielpunkte anwenden,
@@ -52,7 +52,7 @@ import:  https://github.com/liascript/CodeRunner
 ## Wo stehen wir?
 
     --{{0}}--
-Kurz zur Orientierung. Wir sind in Block 2, Termin 11 von 32. Sie werten die Abstandsmessungen des LiDAR aus und erkennen, was vor dem Roboter liegt. Neu sind heute: LiDAR (rotierend, Laufzeit), sensor_msgs/LaserScan, Scan → Punkte in base_footprint, Fehlerbilder des LiDAR, Zerlegen am Sprungabstand, Split-and-Merge.
+Kurz zur Orientierung. Wir sind in Block 2, Termin 11 von 32. Sie werten die Abstandsmessungen des LiDAR aus und erkennen, was vor dem Roboter liegt. Neu sind heute: LiDAR (rotierend), sensor_msgs/LaserScan, Scan → Punkte in base_footprint, Fehlerbilder des LiDAR, Zerlegen am Sprungabstand, Split-and-Merge.
 
 **Ziel im Projekt:** Sie werten die Abstandsmessungen des LiDAR aus und erkennen, was vor dem Roboter liegt.
 
@@ -62,14 +62,13 @@ Kurz zur Orientierung. Wir sind in Block 2, Termin 11 von 32. Sie werten die Abs
 | Woche | Vorlesung | Übung | Praktikum |
 | :-- | :-- | :-- | :-- |
 | KW 49 · 30.11.–4.12. | [VL 04 Sensorik + Odometrie](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/04_Sensorik/04_Sensorik.md) · Mi 2.12. |  |  |
-| KW 50 · 7.–11.12. | [VL 05 Bildverarbeitung](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/05_Bildverarbeitung.md) · Mi 9.12.<br>[VL 06 Kamera + Draufsicht](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/06_Kamera/06_Kamera.md) · Do 10.12. |  |  |
-| **KW 51 · 14.–18.12.**<!-- style="background-color: rgba(255, 166, 0, 0.35); padding: 2px 6px; border-radius: 4px;" --> | **[VL 07 LiDAR](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/07_LiDAR/07_LiDAR.md)**<!-- style="background-color: rgba(255, 166, 0, 0.35); padding: 2px 6px; border-radius: 4px;" --> · Mi 16.12. |  |  |
+| **KW 51 · 14.–18.12.**<!-- style="background-color: rgba(255, 166, 0, 0.35); padding: 2px 6px; border-radius: 4px;" --> | [VL 05 Bildverarbeitung](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/05_Bildverarbeitung/05_Bildverarbeitung.md) · Mo 14.12.<br>[VL 06 Kamera + Draufsicht](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/06_Kamera/06_Kamera.md) · Mo 14.12.<br>**[VL 07 LiDAR](https://liascript.github.io/course/?https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/07_LiDAR/07_LiDAR.md)**<!-- style="background-color: rgba(255, 166, 0, 0.35); padding: 2px 6px; border-radius: 4px;" --> · Mi 16.12. |  |  |
 | KW 1 · 4.–8.1. |  | Ü 3 Sensordaten prüfen & visualisieren · Mi 6.1.<br>Ü 4 Kameradaten · Do 7.1. |  |
 | KW 2 · 11.–15.1. |  |  | P 2 Bildkorrektur · Mi 13.1. |
 | KW 3 · 18.–22.1. |  |  | P 3 Spurerkennung · Mi 20.1. |
 
 - **Sie brauchen:** [Header & frame\_id](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=frameid) (VL 03) · [tf2](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=tf2) (VL 03) · [Homogene Koordinaten](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=homtrafo) (VL 03) · [Rauschen und Standardabweichung](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=rauschen) (VL 04) · [Abtastrate und Aliasing](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=abtastung) (VL 04) · [Median-Filter](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=medianfilter) (VL 05) · [Ausgleichsgerade](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=ausgleichsgerade) (VL 05) · [Zusammenhangskomponenten](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=komponenten) (VL 05)
-- **Heute neu:** [LiDAR (rotierend, Laufzeit)](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=lidar) · [sensor\_msgs/LaserScan](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=laserscan) · [Scan → Punkte in base\_footprint](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=polarkart) · [Fehlerbilder des LiDAR](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=lidarfehler) · [Zerlegen am Sprungabstand](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=sprungabstand) · [Split-and-Merge](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=splitmerge)
+- **Heute neu:** [LiDAR (rotierend)](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=lidar) · [sensor\_msgs/LaserScan](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=laserscan) · [Scan → Punkte in base\_footprint](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=polarkart) · [Fehlerbilder des LiDAR](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=lidarfehler) · [Zerlegen am Sprungabstand](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=sprungabstand) · [Split-and-Merge](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#begriff=splitmerge)
 
 > [!TIP]
 > **Tipp – Kurslandkarte:** [Ganze Kurslandkarte öffnen](https://tubaf-ifi-liascript.github.io/VL_SoftwareprojektRobotik/kurslandkarte/#termin=lid) – dort finden Sie jeden Begriff mit Erklärung, typischer Stolperfalle, Link auf die passende Folie und die roten Fäden durch die Veranstaltung.
@@ -147,7 +146,7 @@ Der Strahlabstand ist eine Bogenlänge, Abstand mal Winkelschritt im Bogenmaß. 
 
 ```mermaid @mermaid
 flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
+  M["1 Scan lesen"] --> K["2 Koordinaten"]
   K --> F["3 Filtern"]
   F --> S["4 Zerlegen<br/>(Segmente)"]
   S --> G["5 Merkmale<br/>und Modell"]
@@ -201,7 +200,7 @@ Die Karte für heute kennen Sie im Aufbau von der Kamera. Der LiDAR bekommt sein
 <!-- data-type="none" -->
 | Grundschema | gemeinsame Frage | Kamera (VL 05/06) | LiDAR (heute) |
 | :---------- | :--------------- | :---------------- | :------------ |
-| G1 Messen | Was liefert der Treiber? | K1 Aufnahme | L1 Messen und Scan lesen |
+| G1 Messen | Was liefert der Treiber? | K1 Aufnahme | L1 Scan lesen |
 | G2 + G3 Korrigieren, Frame | Wie komme ich zu Metern im Roboter? | K2 Entzerren + K3 Ansicht | L2 Koordinaten |
 | G4 Filtern | Welche Werte gelten? | K4 Segmentieren + K5 Bereinigen | L3 Filtern |
 | G5 Modell | Was gehört zusammen? | K6 Zerlegen und auswählen | L4 Zerlegen (Segmente) |
@@ -218,11 +217,116 @@ Zur Orientierung drei Kürzel: G steht für eine Stufe des Grundschemas aus VL 0
     --{{1}}--
 Die Fragen sind dieselben, die Antworten verschieden. Der Treiber liefert bei der Kamera ein Bild, hier eine Liste von Abständen. Zu Metern im Roboter kommen wir hier ohne Kalibrierung der Optik, nur mit Trigonometrie und der Lage des Sensors. Filtern heißt hier, ungültige und unpassende Werte zu entfernen. Zerlegen heißt, Punkte zu Segmenten zusammenzufassen, wie die Zusammenhangskomponenten im Bild. Danach folgen Form und Entscheidung. Eine Parallele lohnt sich: So wie man im schrägen Kamerabild arbeiten und nur die Ergebnispunkte umrechnen kann, kann man beim LiDAR im Polarraum bleiben und nur Ergebnisse in den Roboter transformieren.
 
-## Stufe 1a: Messen mit der Laufzeit des Lichts
+## Der Laserscanner: wie er den Abstand misst
+
+<!-- data-type="none" -->
+| Verfahren – so funktioniert’s | Stärke | Schwäche | Beispiel |
+| :---------------------------- | :----- | :------- | :------- |
+| **Laufzeit (DTOF)** – Puls aussenden, Zeit bis zum Echo stoppen: $r = \tfrac12\,c\,t$ | Fehler kaum abhängig von $r$, große Reichweite | Zeit im Pikosekundenbereich messen | RPLIDAR C1, Fahrzeug-LiDAR |
+| **Triangulation** – Lichtfleck auf dem Empfänger, Basislinie zum Sender | billig, nah genau | Fehler wächst mit $r^2$ | LDS-02, RPLIDAR A1 |
+| **Phasenmessung** – Licht moduliert, Phasenversatz statt Laufzeit | sehr fein, viele Messungen/s | eindeutig nur bis $c/(2 f_\text{mod})$ | ToF-Kameras, Laserentfernungsmesser |
+| **3D-LiDAR, Mehrfachecho** – mehrere Ebenen; mehrere Echos je Puls | sieht über und unter der Ebene, Glas teils erkennbar | teuer, viele Daten | Fahrzeuge |
+| **Stereo** – zwei Kameras: $Z = f\,B/\delta$ (Basis $B$, Disparität $\delta$) | dichte Tiefe, passiv | $\sigma_Z \propto Z^2$: 1 m → 1,6 cm, 4 m → 25 cm; braucht Textur | Tiefenkameras |
+
+**Frage an Sie:** Welches Verfahren steckt in Ihrem TurtleBot – und woran würden Sie es im Scan merken?
+
+    --{{0}}--
+Wie misst ein Laserscanner den Abstand? Dafür gibt es drei Grundverfahren. Die Laufzeitmessung schickt einen Lichtpuls los und stoppt die Zeit bis zum Echo; der halbe Weg ist der Abstand. Triangulierende Scanner wie das LDS-02 oder der RPLIDAR A1 messen, wo der Lichtfleck auf dem Empfänger landet. Das ist nah sehr genau, aber der Fehler wächst mit dem Quadrat des Abstands. Phasenmessende Sensoren modulieren das Licht und messen den Versatz der Welle; sie sind fein, aber nur bis zur halben Wellenlänge der Modulation eindeutig, also bis c durch zwei f mod. 3D-LiDAR tasten mehrere Ebenen ab und sehen damit auch, was unter oder über einer Ebene liegt. Und Stereo misst Tiefe mit zwei Kameras. Auch dort wächst der Fehler mit dem Quadrat der Entfernung. Eine kleine Stereokamera mit sechs Zentimetern Basis und einem halben Pixel Unsicherheit in der Disparität hätte in einem Meter etwa 1,6 Zentimeter Streuung, in vier Metern schon fünfundzwanzig. Ein Laufzeit-LiDAR streut dagegen über die ganze Reichweite ähnlich wenig. Welches Verfahren steckt in Ihrem TurtleBot? Und woran würden Sie es im Scan merken? Ein Hinweis: am Fehler über dem Abstand.
+
+### Unser Scanner: der RPLIDAR C1 misst die Laufzeit
+
+$$
+r = \tfrac12\,c\,t \qquad c \approx 3 \cdot 10^8\ \text{m/s}
+$$
+
++ **DTOF** (direct time of flight): Puls aussenden, Zeit bis zum Echo stoppen
++ rotierender Messkopf: 10 Umläufe/s, ≈ 500 Messungen je Umlauf
++ jede Messung: Laufzeit → Abstand, dazu der Winkel des Kopfes
+
+**Frage an Sie:** Ihr Laborscan streut um ≈ 2 mm. Welche Zeit muss der C1 dafür unterscheiden?
+
+    {{1}}
+************************************************************
+
+<!-- data-type="none" -->
+| Abstand | Laufzeit Licht | Laufzeit Schall (343 m/s) |
+| :------ | -------------: | ------------------------: |
+| 2 mm (Streuung, gemessen) | 13 ps | 12 µs |
+| 12 m (Reichweite C1, weiß) | 80 ns | 70 ms |
+
++ Laufzeit messen ist beim Laufzeit-LiDAR das eigentliche Kunststück
++ Datenblatt: „Auflösung 15 mm“ – unsere Werte kommen in 0,25-mm-Schritten und streuen um 2 mm: prüfen statt glauben
+
+************************************************************
+
+    --{{0}}--
+Unser Scanner, der RPLIDAR C1, misst eine Laufzeit. Das kennen Sie vom Ultraschallsensor aus VL 04, nur geht es hier um Licht. Ein Laserpuls läuft zum Ziel und zurück; der halbe Weg ist der Abstand. Der C1 misst diese Zeit direkt, deshalb heißt das Verfahren direkte Laufzeitmessung, kurz DTOF. Ein Motor dreht den Messkopf zehnmal pro Sekunde, und bei jeder Umdrehung entstehen etwa fünfhundert Messungen. Jede liefert einen Abstand und den Winkel, unter dem der Kopf gerade stand. Ihr Laborscan aus VL 04 streut um etwa zwei Millimeter. Welche Zeit muss der Sensor dafür unterscheiden?
+
+    --{{1}}--
+Hin und zurück sind vier Millimeter, geteilt durch die Lichtgeschwindigkeit ergibt das etwa dreizehn Pikosekunden. Die ganze Reichweite von zwölf Metern dauert achtzig Nanosekunden. Schall bräuchte für dieselben zwei Millimeter zwölf Mikrosekunden, fast eine Million Mal länger. Deshalb ist die Zeitmessung das eigentliche Kunststück eines Laufzeit-LiDAR. Das Datenblatt nennt übrigens fünfzehn Millimeter Auflösung. Das passt nicht zu unseren Daten: Die Werte kommen in Viertelmillimetern und unterscheiden sich oft um weniger als einen Millimeter. Ein Datenblattwert ohne Bedingung ist eine Behauptung, die Sie prüfen. Die Genauigkeit ist wieder etwas anderes; das Datenblatt erlaubt plus minus dreißig Millimeter, das kennen Sie aus VL 04.
+
+### Wann trauen Sie dem Wert nicht? Fehlerbilder
+
+**Frage an Sie:** Vor dem Roboter steht eine Glasscheibe, dahinter eine Wand. Was steht im Scan?
+
+    {{1}}
+************************************************************
+
+![Acht schematische Szenen in Draufsicht bzw. Seitenansicht: Glas – Punkte auf der Wand dahinter, nur der Rahmen der Scheibe erscheint; Spiegel – Punkte hinter der Raumwand; schwarz und weiß – die schwarze Box hat viele Lücken; schräge Fläche – die Punkte werden dünner und brechen ab; Kanten-Mischpunkte – einzelne Punkte zwischen Box und Wand; Lücke durch Strahlabstand – zwei dünne Stäbe zwischen den Strahlen; Hindernis unter der Scanebene – Seitenansicht, die Scanebene läuft über ein 10 cm hohes Hindernis; Drehen während des Umlaufs – ein quadratischer Raum erscheint verdreht und offen](images/fehlerbilder.png "Fehlerbilder des LiDAR (schematische Darstellung).")
+
++ meist die Wand oder `inf` – die Scheibe selbst fehlt
+
+************************************************************
+
+    --{{0}}--
+Bevor wir die Pipeline bauen, müssen wir wissen, welchen Messwerten wir nicht trauen dürfen. Eine Frage dazu: Vor dem Roboter steht eine Glasscheibe, dahinter eine Wand. Was steht im Scan?
+
+    --{{1}}--
+Meist die Wand oder gar kein gültiger Wert. Der Strahl geht durch das Glas, die Scheibe selbst fehlt, nur ihr Rahmen erscheint. Daneben sehen Sie weitere Fehlerbilder als Schema. Ein Spiegel oder blankes Metall lenkt den Strahl um; der Sensor kennt den Umweg nicht und trägt den Punkt in Strahlrichtung ein, oft hinter einer Wand. Schwarze Flächen werfen wenig Licht zurück; aus VL 04 wissen Sie, dass sich die Reichweite dort halbiert. Sehr schräg getroffene Flächen liefern ein schwaches Echo, die Punkte werden dünn und brechen ab. An Kanten trifft der Lichtfleck Vorder- und Hintergrund zugleich, und es entstehen Punkte dazwischen. Schmale Objekte können zwischen zwei Strahlen fallen. Alles unter der Scanebene fehlt ganz. Und beim Drehen verbiegt sich der ganze Scan.
+
+### Fehlerbilder erkennen
+
+<!-- data-type="none" -->
+| Fehlerbild | Scanbild | Ursache | woran erkennbar? | hilft später ein Filter (Stufe 3)? |
+| :--------- | :------- | :------ | :--------------- | :---------------- |
+| Glas | Wand dahinter oder `inf` | Strahl geht durch | Rahmen ohne Fläche dazwischen | nein |
+| Spiegel, Metall | Punkte hinter einer Wand (Phantom) | Strahl umgelenkt | Punkte jenseits bekannter Begrenzung | kaum |
+| schwarz | Lücken, kürzere Reichweite | wenig Licht zurück | Lücken mitten auf einer Fläche | nein |
+| schräge Fläche | Punkte dünn, dann `inf` | Echo zu schwach | Punktabstand wächst entlang der Fläche | nein |
+| Kanten-Mischpunkte | Punkte zwischen Vorder- und Hintergrund | Lichtfleck trifft beide | Einzelpunkte entlang eines Strahls | ja: Schattenfilter |
+| Lücke durch Strahlabstand | schmales Objekt fehlt | Objekt schmaler als $r\,\Delta\varphi$: teilweise oder gar nicht getroffen | – | nein, Median verschärft |
+| unter der Scanebene | nichts | Scanebene 0,182 m | – | nein → anderer Sensor (Kamera, 3D-LiDAR) |
+| Bewegung | Wände verbogen, Anfang ≠ Ende | Roboter bewegt sich im Umlauf | beim Drehen, Naht bei ±180° | nein → Stufe 2 |
+
+> [!IMPORTANT]
+> **Merke:** Ein fehlender Wert heißt nicht „frei“, ein vorhandener Punkt nicht „da“. Was unter der Scanebene liegt, fehlt im Scan ganz.
+
+    --{{0}}--
+Die Tabelle ordnet die Fehlerbilder nach dem, was Sie im Scan sehen, ihrer Ursache und einem Merkmal, an dem Sie sie erkennen können. Die letzte Spalte schaut voraus auf Stufe drei: Was davon kann ein Filter später abfangen? Erstaunlich wenig. Ein Filter kann Mischpunkte an Kanten entfernen, weil sie ein typisches Muster haben. Er kann aber keine Glasscheibe erfinden, die nie gemessen wurde, und kein Hindernis unter der Scanebene. Ein Filter, der über mehrere Fächer glättet, macht das Problem schmaler Objekte sogar schlimmer. Einige dieser Grenzen löst nur ein anderer Sensor; für flache Hindernisse ist das die Kamera in VL 08.
+
+<details>
+<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
+
+![Vier schematische Scanausschnitte A bis D ohne Beschriftung: A – eine Box vorn, eine Wand dahinter und drei Einzelpunkte auf einem Strahl zwischen Boxkante und Wand; B – eine durchgehende Wand, davor nur zwei kurze Punktgruppen im Abstand von etwa einem Meter; C – ein quadratischer Raum, dessen Wände verdreht sind und dessen Umriss an einer Ecke nicht schließt; D – eine Wand mit einer Unterbrechung, in deren Mitte Punkte schräg hinter die Wand hinausragen](images/fehlerbilder_quiz.png "Vier Scanausschnitte (schematische Darstellung).")
+
+Ordnen Sie jedem Ausschnitt die wahrscheinlichste Ursache zu.
+
+- [[Kanten-Mischpunkte] [Glas] [Drehen im Umlauf] [Spiegel]]
+- [        (X)             ( )         ( )             ( )   ]  A
+- [        ( )             (X)         ( )             ( )   ]  B
+- [        ( )             ( )         (X)             ( )   ]  C
+- [        ( )             ( )         ( )             (X)   ]  D
+***
+A: Punkte entlang eines Strahls zwischen Kante und Wand. B: nur der Rahmen erscheint, die Fläche dazwischen fehlt. C: der Umriss schließt nicht. D: Punkte jenseits der Wand.
+***
+
+</details>
+
+## Stufe 1: Scan lesen
 
 ```mermaid @mermaid
 flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
+  M["1 Scan lesen"] --> K["2 Koordinaten"]
   K --> F["3 Filtern"]
   F --> S["4 Zerlegen<br/>(Segmente)"]
   S --> G["5 Merkmale<br/>und Modell"]
@@ -239,54 +343,11 @@ flowchart LR
 
 **Ziel Stufe 1:** Abstände, deren Winkel, Takt und Gültigkeit wir kennen
 
-+ Eingang: Messkopf → Ausgang: `/scan`, $r_i$ je Index, Winkel aus `angle_min` + $i$ · `angle_increment`
++ Eingang: `/scan` vom Treiber → Ausgang: $r_i$ je Index, Winkel aus `angle_min` + $i$ · `angle_increment`
 + gut, wenn: die fünf Fragen beantwortet sind und ungültige Werte (`inf`, `NaN`) erkannt werden
 
 </div>
 
-$$
-r = \tfrac12\,c\,t \qquad c \approx 3 \cdot 10^8\ \text{m/s}
-$$
-
-+ **DTOF** (direct time of flight): Puls aussenden, Zeit bis zum Echo stoppen
-+ rotierender Messkopf: 10 Umläufe/s, ≈ 500 Messungen je Umlauf
-+ jede Messung: Laufzeit → Abstand, dazu der Winkel des Kopfes
-
-**Frage an Sie:** Der C1 löst 15 mm auf. Welche Zeit muss er dafür unterscheiden?
-
-    {{1}}
-************************************************************
-
-<!-- data-type="none" -->
-| Abstand | Laufzeit Licht | Laufzeit Schall (343 m/s) |
-| :------ | -------------: | ------------------------: |
-| 15 mm (Auflösung C1) | 100 ps | 87 µs |
-| 12 m (Reichweite C1, weiß) | 80 ns | 70 ms |
-
-+ Laufzeit messen ist beim LiDAR das eigentliche Kunststück
-
-************************************************************
-
-    --{{0}}--
-Der Ultraschallsensor aus VL 04 misst eine Laufzeit, der LiDAR auch, nur mit Licht. Ein Laserpuls läuft zum Ziel und zurück; der halbe Weg ist der Abstand. Der RPLIDAR C1 misst diese Zeit direkt, deshalb heißt das Verfahren direkte Laufzeitmessung, kurz DTOF. Ein Motor dreht den Messkopf zehnmal pro Sekunde, und bei jeder Umdrehung entstehen etwa fünfhundert Messungen. Jede liefert einen Abstand und den Winkel, unter dem der Kopf gerade stand. Der C1 löst laut Datenblatt fünfzehn Millimeter auf. Welche Zeit muss er dafür unterscheiden?
-
-    --{{1}}--
-Hin und zurück sind dreißig Millimeter, geteilt durch die Lichtgeschwindigkeit ergibt das hundert Pikosekunden. Die ganze Reichweite von zwölf Metern dauert achtzig Nanosekunden. Schall bräuchte für dieselben fünfzehn Millimeter siebenundachtzig Mikrosekunden, fast eine Million Mal länger. Deshalb ist die Zeitmessung das eigentliche Kunststück eines Laufzeit-LiDAR. Die Auflösung von fünfzehn Millimetern ist übrigens nicht die Genauigkeit; das Datenblatt erlaubt plus minus dreißig Millimeter, das kennen Sie aus VL 04.
-
-### Weitere Verfahren: Messen
-
-<!-- data-type="none" -->
-| Verfahren – so funktioniert’s | Stärke | Schwäche | Beispiel |
-| :---------------------------- | :----- | :------- | :------- |
-| **Triangulation** – Lichtfleck auf dem Empfänger, Basislinie zum Sender | billig, nah genau | Fehler wächst mit $r^2$ | LDS-02, RPLIDAR A1 |
-| **Phasenmessung** – Licht moduliert, Phasenversatz statt Laufzeit | sehr fein, viele Messungen/s | eindeutig nur bis $c/(2 f_\text{mod})$ | ToF-Kameras, Laserentfernungsmesser |
-| **3D-LiDAR, Mehrfachecho** – mehrere Ebenen; mehrere Echos je Puls | sieht über und unter der Ebene, Glas teils erkennbar | teuer, viele Daten | Fahrzeuge |
-| **Stereo** – zwei Kameras: $Z = f\,B/\delta$ (Basis $B$, Disparität $\delta$) | dichte Tiefe, passiv | $\sigma_Z \propto Z^2$: 1 m → 1,6 cm, 4 m → 25 cm; braucht Textur | Tiefenkameras |
-
-    --{{0}}--
-Laufzeit ist nicht der einzige Weg zum Abstand. Ältere und billigere Scanner wie das LDS-02 oder der RPLIDAR A1 triangulieren: Sie messen, wo der Lichtfleck auf dem Empfänger landet. Das ist nah sehr genau, aber der Fehler wächst mit dem Quadrat des Abstands. Phasenmessende Sensoren modulieren das Licht und messen den Versatz der Welle; sie sind fein, aber nur bis zur halben Wellenlänge der Modulation eindeutig, also bis c durch zwei f mod. 3D-LiDAR tasten mehrere Ebenen ab und sehen damit auch, was unter oder über einer Ebene liegt. Und Stereo misst Tiefe mit zwei Kameras. Auch dort wächst der Fehler mit dem Quadrat der Entfernung. Eine kleine Stereokamera mit sechs Zentimetern Basis und einem halben Pixel Unsicherheit in der Disparität hätte in einem Meter etwa 1,6 Zentimeter Streuung, in vier Metern schon fünfundzwanzig. Der Laufzeit-LiDAR streut dagegen über die ganze Reichweite nur um wenige Millimeter, und das Datenblatt garantiert plus minus drei Zentimeter.
-
-## Stufe 1b: Scan lesen
 
 <section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
 
@@ -366,14 +427,22 @@ Die Rate ist zehn Hertz, ein Umlauf dauert also eine Zehntelsekunde. Das Feld sc
 
 ![Abstand über dem Index für die Einträge 496 bis 529 eines echten Laborscans: eine fallende Treppe, in der immer wieder zwei benachbarte Einträge exakt denselben Wert haben; diese Paare sind orange verbunden](images/doppelt_gefuellt.png "Laborscan vom 25.9.2026, Einträge 496–529: exakt gleiche Nachbarn sind doppelt gefüllte Fächer.")
 
-+ ≈ 500 Messungen je Umlauf, aber 720 Fächer à 0,4993°
-+ Treiber füllt freie Fächer mit dem Nachbarwert
-+ Median über 302 Scans: 214 von 719 Nachbarpaaren gleich
-+ physikalisch gilt $\Delta\varphi \approx 0{,}72°$, nicht 0,5°
-+ doppelte Werte sind keine zusätzliche Messung
++ Datenblatt: 5000 Messungen/s bei 10 Hz → ≈ 500 je Umlauf, 0,72°
++ Messpositionen schwanken von Umlauf zu Umlauf – `LaserScan` kennt nur Startwinkel + Schrittweite
++ Treiber sortiert in ein festes Raster: 720 Fächer à 0,5°, jede Messung in ihr Fach **und** das nächste
++ nicht interpoliert, sondern kopiert: ≈ 220 Kopien je Umlauf, gezählt 214 von 719 Nachbarpaaren (Median über 302 Scans)
++ für Strahlabstände gilt $\Delta\varphi \approx 0{,}72°$, nicht 0,5°
+
+```cpp
+// sllidar_ros2, Parameter angle_compensate (im C1-Launch voreingestellt)
+for (j = 0; j < angle_compensate_multiple; j++)       // multiple = 2
+    angle_compensate_nodes[angle_value - offset + j] = nodes[i];
+```
+
+Quellen: [Datenblatt RPLIDAR C1](https://www.slamtec.com/en/C1/Spec) (Abtastrate, Winkelauflösung) · [Treiber `sllidar_node.cpp`](https://github.com/Slamtec/sllidar_ros2/blob/main/src/sllidar_node.cpp) (Raster und Kopien) · [C1-Launch](https://github.com/Slamtec/sllidar_ros2/blob/main/launch/sllidar_c1_launch.py) (`angle_compensate` voreingestellt)
 
     --{{0}}--
-Hier sehen Sie einen Ausschnitt aus einem echten Scan, Eintrag für Eintrag. Immer wieder haben zwei Nachbarn exakt denselben Wert, auf den Viertelmillimeter gleich. Bei zwei unabhängigen Messungen mit zwei Millimetern Rauschen wäre das nur in etwa drei Prozent der Paare so, hier ist es fast jedes dritte. Nimmt man über alle 302 Scans der Aufnahme den Median, sind 214 von 719 Nachbarpaaren exakt gleich. 720 minus 214 ergibt rund 506, also etwa die fünfhundert Messungen eines Umlaufs. Der Treiber verteilt diese Messungen auf 720 Fächer und füllt die übrigen doppelt. Vermutlich ist das der Winkelausgleich im Treiber sllidar_ros2. Für alles, was vom Strahlabstand abhängt, gilt deshalb der physikalische Winkelschritt von 0,72 Grad, nicht der halbe Grad der Nachricht. Wie bei der Orientierung der IMU in VL 04 enthält die Nachricht eine Entscheidung des Treibers, die wie eine Messung aussieht.
+Hier sehen Sie einen Ausschnitt aus einem echten Scan, Eintrag für Eintrag. Immer wieder haben zwei Nachbarn exakt denselben Wert, auf den Viertelmillimeter gleich. Woher kommt das? Laut Datenblatt misst der C1 fünftausendmal pro Sekunde, bei zehn Umläufen sind das rund fünfhundert Messungen im Abstand von 0,72 Grad. Diese Messpositionen sind aber nicht fest: Die Drehzahl schwankt etwas, und jeder Umlauf trifft etwas andere Winkel. Die Nachricht LaserScan kennt nur einen Startwinkel und eine Schrittweite. Der Treiber sortiert deshalb jede Messung in ein festes Raster aus 720 Fächern zu einem halben Grad, und zwar in ihr Fach und zusätzlich in das nächste, damit keine Lücke bleibt. Landet die nächste Messung ein Fach weiter, überschreibt sie die Kopie; landet sie zwei Fächer weiter, bleibt die Kopie stehen. Nichts wird erfunden oder interpoliert, aber ein Teil der Einträge ist dieselbe Messung zweimal. Bei 0,72 Grad passiert das etwa 220-mal je Umlauf; in unserer Aufnahme sind 214 von 719 Nachbarpaaren exakt gleich. Das Datenblatt sagt dazu nichts, die Erklärung steht nur im Quelltext des Treibers. Der Vorteil: Eintrag i zeigt in jedem Scan in dieselbe Richtung. Der Preis: Für alles, was vom Strahlabstand abhängt, gilt 0,72 Grad, nicht der halbe Grad der Nachricht. Wie bei der Orientierung der IMU in VL 04 enthält die Nachricht eine Entscheidung des Treibers, die wie eine Messung aussieht.
 
 <details>
 <summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
@@ -411,7 +480,7 @@ Exakt gleiche Nachbarn sind keine zweite Messung. Für Strahlabstand und Objektg
 
 ```mermaid @mermaid
 flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
+  M["1 Scan lesen"] --> K["2 Koordinaten"]
   K --> F["3 Filtern"]
   F --> S["4 Zerlegen<br/>(Segmente)"]
   S --> G["5 Merkmale<br/>und Modell"]
@@ -553,18 +622,26 @@ i = 430                                   # ausprobieren: 358
 print(f"Eintrag {i}: phi = {np.degrees(phi[i]):.1f}°, r = {r[i]:.3f} m"
       f" -> x = {punkte_bf[0, i]:.3f} m, y = {punkte_bf[1, i]:.3f} m")
 
-zeige("scan.png", ("Laborscan", punkte_bf[0], punkte_bf[1]),
+kein_echo = np.isinf(r)                   # Richtungen ohne Echo als rote Strahlen ab dem Sensor
+L = 1.0                                   # Länge nur zum Zeichnen: inf heißt „kein Echo“, nicht „1 m frei“
+n = kein_echo.sum()
+sx = np.column_stack([np.full(n, -0.032), -0.032 + L * np.cos(phi[kein_echo]), np.full(n, np.nan)]).ravel()
+sy = np.column_stack([np.zeros(n), L * np.sin(phi[kein_echo]), np.full(n, np.nan)]).ravel()
+
+zeige("scan.png", (f"kein Echo: {n} Einträge inf", sx, sy, "r-"),
+      ("Laborscan", punkte_bf[0], punkte_bf[1]),
       (f"Eintrag {i}", punkte_bf[0, i:i + 1], punkte_bf[1, i:i + 1], "o"))
 ```
 @lidar
 
 **Ausprobieren:** Eintrag 358 statt 430 – wo liegt der Punkt? Erst vorhersagen, dann prüfen: Warum steht da `nan`?
 
++ rot: Richtungen ohne Echo (`inf`) – Länge willkürlich, „kein Echo“ heißt nicht „frei“
 + `inf` wird hier zu `nan` ($0 \cdot \infty$), bei gedrehtem Sensor bleibt teils $\pm\infty$ – deshalb Maske auf $r$, nicht auf $x$ (Stufe 3)
 + im eigenen Knoten liefert tf2 dieselbe Transformation (`lookup_transform`)
 
     --{{0}}--
-Jetzt der echte Scan aus dem Labor. Für den ganzen Scan braucht es keine Schleife: NumPy rechnet Winkel, Kosinus und Sinus für alle 720 Einträge auf einmal, und eine einzige Matrixmultiplikation bringt alle Punkte in den Roboter. Einträge mit inf werden dabei zu nan, denn null mal unendlich ist nicht definiert; bei gedrehtem Sensor kann auch unendlich übrig bleiben. Aussortiert wird deshalb im nächsten Schritt über eine Maske auf r. In einem eigenen Knoten würden Sie die Zahlen nicht abschreiben, sondern die Transformation bei tf2 erfragen.
+Jetzt der echte Scan aus dem Labor. Für den ganzen Scan braucht es keine Schleife: NumPy rechnet Winkel, Kosinus und Sinus für alle 720 Einträge auf einmal, und eine einzige Matrixmultiplikation bringt alle Punkte in den Roboter. Einträge mit inf werden dabei zu nan, denn null mal unendlich ist nicht definiert; bei gedrehtem Sensor kann auch unendlich übrig bleiben. Aussortiert wird deshalb im nächsten Schritt über eine Maske auf r. Damit diese Einträge nicht einfach verschwinden, zeichnen wir sie als rote Strahlen ein: In diese Richtungen kam kein Echo zurück. Die Länge ist willkürlich gewählt. Ob dort nichts ist, ob das Ziel zu dunkel war oder Glas den Strahl durchließ, verrät der Scan nicht. In einem eigenen Knoten würden Sie die Zahlen nicht abschreiben, sondern die Transformation bei tf2 erfragen.
 
 ### Bewegung und Latenz
 
@@ -617,83 +694,11 @@ In 0,1 s dreht er sich um 0,284 rad ≈ 16°. Ohne Zeitpunkt je Strahl lässt si
 
 </details>
 
-## Wann trauen Sie dem Wert nicht? Fehlerbilder
-
-```mermaid @mermaid
-flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
-  K --> F["3 Filtern"]
-  F --> S["4 Zerlegen<br/>(Segmente)"]
-  S --> G["5 Merkmale<br/>und Modell"]
-  G --> O["6 Objekt und<br/>Entscheidung"]
-  O -.-> Z["7 über die Zeit"]
-  P["Prüfen:<br/>Kontrollbild, Testfälle"] -.-> F
-  P -.-> S
-  P -.-> G
-  P -.-> O
-  style P fill:#ffa600,stroke:#b37400,color:#000
-```
-
-**Frage an Sie:** Vor dem Roboter steht eine Glasscheibe, dahinter eine Wand. Was steht im Scan?
-
-    {{1}}
-************************************************************
-
-![Acht schematische Szenen in Draufsicht bzw. Seitenansicht: Glas – Punkte auf der Wand dahinter, nur der Rahmen der Scheibe erscheint; Spiegel – Punkte hinter der Raumwand; schwarz und weiß – die schwarze Box hat viele Lücken; schräge Fläche – die Punkte werden dünner und brechen ab; Kanten-Mischpunkte – einzelne Punkte zwischen Box und Wand; Lücke durch Strahlabstand – zwei dünne Stäbe zwischen den Strahlen; Hindernis unter der Scanebene – Seitenansicht, die Scanebene läuft über ein 10 cm hohes Hindernis; Drehen während des Umlaufs – ein quadratischer Raum erscheint verdreht und offen](images/fehlerbilder.png "Fehlerbilder des LiDAR (schematische Darstellung).")
-
-+ meist die Wand oder `inf` – die Scheibe selbst fehlt
-
-************************************************************
-
-    --{{0}}--
-Bevor wir filtern, müssen wir wissen, welchen Messwerten wir nicht trauen dürfen. Eine Frage dazu: Vor dem Roboter steht eine Glasscheibe, dahinter eine Wand. Was steht im Scan?
-
-    --{{1}}--
-Meist die Wand oder gar kein gültiger Wert. Der Strahl geht durch das Glas, die Scheibe selbst fehlt, nur ihr Rahmen erscheint. Daneben sehen Sie weitere Fehlerbilder als Schema. Ein Spiegel oder blankes Metall lenkt den Strahl um; der Sensor kennt den Umweg nicht und trägt den Punkt in Strahlrichtung ein, oft hinter einer Wand. Schwarze Flächen werfen wenig Licht zurück; aus VL 04 wissen Sie, dass sich die Reichweite dort halbiert. Sehr schräg getroffene Flächen liefern ein schwaches Echo, die Punkte werden dünn und brechen ab. An Kanten trifft der Lichtfleck Vorder- und Hintergrund zugleich, und es entstehen Punkte dazwischen. Schmale Objekte können zwischen zwei Strahlen fallen. Alles unter der Scanebene fehlt ganz. Und beim Drehen verbiegt sich der ganze Scan.
-
-### Fehlerbilder erkennen
-
-<!-- data-type="none" -->
-| Fehlerbild | Scanbild | Ursache | woran erkennbar? | hilft ein Filter? |
-| :--------- | :------- | :------ | :--------------- | :---------------- |
-| Glas | Wand dahinter oder `inf` | Strahl geht durch | Rahmen ohne Fläche dazwischen | nein |
-| Spiegel, Metall | Punkte hinter einer Wand (Phantom) | Strahl umgelenkt | Punkte jenseits bekannter Begrenzung | kaum |
-| schwarz | Lücken, kürzere Reichweite | wenig Licht zurück | Lücken mitten auf einer Fläche | nein |
-| schräge Fläche | Punkte dünn, dann `inf` | Echo zu schwach | Punktabstand wächst entlang der Fläche | nein |
-| Kanten-Mischpunkte | Punkte zwischen Vorder- und Hintergrund | Lichtfleck trifft beide | Einzelpunkte entlang eines Strahls | ja: Schattenfilter |
-| Lücke durch Strahlabstand | schmales Objekt fehlt | Objekt schmaler als $r\,\Delta\varphi$: teilweise oder gar nicht getroffen | – | nein, Median verschärft |
-| unter der Scanebene | nichts | Scanebene 0,182 m | – | nein → anderer Sensor (Kamera, 3D-LiDAR) |
-| Bewegung | Wände verbogen, Anfang ≠ Ende | Roboter bewegt sich im Umlauf | beim Drehen, Naht bei ±180° | nein → Stufe 2 |
-
-> [!IMPORTANT]
-> **Merke:** Ein fehlender Wert heißt nicht „frei“, ein vorhandener Punkt nicht „da“. Was unter der Scanebene liegt, fehlt im Scan ganz.
-
-    --{{0}}--
-Die Tabelle ordnet die Fehlerbilder nach dem, was Sie im Scan sehen, ihrer Ursache und einem Merkmal, an dem Sie sie erkennen können. Die letzte Spalte leitet zur nächsten Stufe über: Was davon kann ein Filter abfangen? Erstaunlich wenig. Ein Filter kann Mischpunkte an Kanten entfernen, weil sie ein typisches Muster haben. Er kann aber keine Glasscheibe erfinden, die nie gemessen wurde, und kein Hindernis unter der Scanebene. Ein Filter, der über mehrere Fächer glättet, macht das Problem schmaler Objekte sogar schlimmer. Einige dieser Grenzen löst nur ein anderer Sensor; für flache Hindernisse ist das die Kamera in VL 08.
-
-<details>
-<summary>🧩 <b>Zwischenfrage</b> zum Selbststudium (zum Aufklappen)</summary>
-
-![Vier schematische Scanausschnitte A bis D ohne Beschriftung: A – eine Box vorn, eine Wand dahinter und drei Einzelpunkte auf einem Strahl zwischen Boxkante und Wand; B – eine durchgehende Wand, davor nur zwei kurze Punktgruppen im Abstand von etwa einem Meter; C – ein quadratischer Raum, dessen Wände verdreht sind und dessen Umriss an einer Ecke nicht schließt; D – eine Wand mit einer Unterbrechung, in deren Mitte Punkte schräg hinter die Wand hinausragen](images/fehlerbilder_quiz.png "Vier Scanausschnitte (schematische Darstellung).")
-
-Ordnen Sie jedem Ausschnitt die wahrscheinlichste Ursache zu.
-
-- [[Kanten-Mischpunkte] [Glas] [Drehen im Umlauf] [Spiegel]]
-- [        (X)             ( )         ( )             ( )   ]  A
-- [        ( )             (X)         ( )             ( )   ]  B
-- [        ( )             ( )         (X)             ( )   ]  C
-- [        ( )             ( )         ( )             (X)   ]  D
-***
-A: Punkte entlang eines Strahls zwischen Kante und Wand. B: nur der Rahmen erscheint, die Fläche dazwischen fehlt. C: der Umriss schließt nicht. D: Punkte jenseits der Wand.
-***
-
-</details>
-
 ## Stufe 3: Filtern
 
 ```mermaid @mermaid
 flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
+  M["1 Scan lesen"] --> K["2 Koordinaten"]
   K --> F["3 Filtern"]
   F --> S["4 Zerlegen<br/>(Segmente)"]
   S --> G["5 Merkmale<br/>und Modell"]
@@ -799,11 +804,11 @@ Stufe drei entscheidet, welche Werte gelten. Das erste Verfahren ist der gültig
 | Abstand $r$ | 1 m | 2 m | 4 m |
 | :---------- | --: | --: | --: |
 | Strahlabstand $r\,\Delta\varphi$ (0,72°) | 1,3 cm | 2,5 cm | 5,0 cm |
-| Messungen auf 5 cm | ≈ 4 | ≈ 2 | ≈ 1 |
-| Fächer der Nachricht | 5–6 | 2–3 | 1–2 |
+| echte Messungen auf 5 cm | ≈ 4 | ≈ 2 | ≈ 1 |
+| Fächer der Nachricht (mit Kopien) | 5–6 | 2–3 | 1–2 |
 | nach Median über 5 Fächer | bleibt | bleibt oder verschwindet | verschwindet |
 
-![Vier Diagramme Abstand über Winkel für eine 5 cm breite Figur vor einer Wand: in 1 m eine Mulde über 6 Fächer, die der Median erhält; in 2 m in günstiger Lage über 3 Fächer, erhalten; in 2 m in ungünstiger Lage über 2 Fächer, der Median löscht sie; in 4 m ein einzelnes Fach, gelöscht](images/median_figur.png "5-cm-Figur, 1 m vor einer Wand; Abstand zum Sensor 1 / 2 / 4 m: Fächer der Nachricht und Median über 5 Fächer (erzeugte Darstellung, Fächer wie am Laborroboter doppelt gefüllt).")
+![Vier Diagramme Abstand über Winkel für eine 5 cm breite Figur vor einer Wand, jedes Fach als Punkt, gefüllt für eine Messung, hohl für eine Kopie des Treibers: in 1 m 4 Messungen in 6 Fächern, der Median erhält sie; in 2 m in günstiger Lage 2 Messungen und eine Kopie in 3 Fächern, erhalten; in 2 m in ungünstiger Lage 2 Messungen in 2 Fächern, der Median löscht sie; in 4 m eine Messung, gelöscht](images/median_figur.png "5-cm-Figur, 1 m vor einer Wand; Abstand zum Sensor 1 / 2 / 4 m: gefüllt = Messung, hohl = Kopie des Treibers, orange = Median über 5 Fächer (erzeugte Darstellung, Fächer wie am Laborroboter).")
 
 > [!IMPORTANT]
 > **Merke:** Jeder Filter hat eine Fensterbreite. Ein Median über $k$ Fächer löscht alles, was weniger als $(k+1)/2$ Fächer belegt – das Fenster muss zur kleinsten Objektgröße passen.
@@ -814,7 +819,104 @@ Stufe drei entscheidet, welche Werte gelten. Das erste Verfahren ist der gültig
 Ein Median über den Winkel entfernt einzelne Ausreißer: Jeder Wert wird durch den Wert ersetzt, der in seiner sortierten Nachbarschaft in der Mitte steht. Das ist eine Nachbarschaftsoperation wie in VL 05 beim Bild, nur in einer Dimension statt in einem Pixelfenster. Jetzt eine Figur aus der Verkehrswelt, fünf Zentimeter breit, zwei Meter vor dem Roboter. Was macht ein Median über fünf Fächer mit ihr?
 
     --{{1}}--
-In zwei Metern liegen zwei Strahlen zweieinhalb Zentimeter auseinander, die Figur trifft also etwa zwei Messungen. Durch die doppelt gefüllten Fächer belegt sie in der Nachricht zwei oder drei Fächer. Ein Median über fünf Fächer braucht aber drei Werte der Figur, sonst gewinnt die Wand dahinter. Liegt die Figur ungünstig zwischen den Strahlen, verschwindet sie. In einem Meter überlebt sie, in vier Metern nie. Die Regel auf dem Merke-Kasten gilt für eine ungerade Fensterbreite und ein Objekt vor einem gleichmäßigen Hintergrund. Allgemein gilt für jeden Filter: Er hat eine Fensterbreite, und die muss zur kleinsten Objektgröße passen, die Sie noch sehen wollen.
+In zwei Metern liegen zwei Strahlen zweieinhalb Zentimeter auseinander, die Figur trifft also etwa zwei Messungen. Durch die doppelt gefüllten Fächer belegt sie in der Nachricht zwei oder drei Fächer. Ein Median über fünf Fächer braucht aber drei Werte der Figur, sonst gewinnt die Wand dahinter. Liegt die Figur ungünstig zwischen den Strahlen, verschwindet sie. Schauen Sie genau auf die günstige Lage: Auch dort treffen nur zwei echte Messungen die Figur. Den dritten Wert liefert eine Kopie des Treibers, und nur sie rettet die Figur. Ob sie den Filter übersteht, hängt also vom Treiber ab, nicht von der Messung. Ein Grund mehr, das Fenster in echten Messungen zu denken. In einem Meter überlebt sie, in vier Metern nie. Die Regel auf dem Merke-Kasten gilt für eine ungerade Fensterbreite und ein Objekt vor einem gleichmäßigen Hintergrund. Allgemein gilt für jeden Filter: Er hat eine Fensterbreite, und die muss zur kleinsten Objektgröße passen, die Sie noch sehen wollen.
+
+### Gleichmäßige Dichte: ausdünnen
+
+<!-- data-type="none" -->
+| Abstand $r$ | 0,3 m | 1 m | 3 m |
+| :---------- | ----: | --: | --: |
+| Strahlabstand $r\,\Delta\varphi$ (0,72°) | 0,4 cm | 1,3 cm | 3,8 cm |
+| Messungen je Meter Wand (senkrecht) | ≈ 260 | ≈ 80 | ≈ 26 |
+
+**Frage an Sie:** Zwei gleich lange Wände, eine in 0,5 m, eine in 3 m. Welche gewinnt bei Ausgleichsgerade und Konsens?
+
+    {{1}}
+************************************************************
+
++ die nahe – sie hat sechsmal so viele Punkte
++ **Mindestabstand entlang des Scans:** Punkt behalten, wenn ≥ $d_\text{min}$ vom zuletzt behaltenen – Reihenfolge bleibt
++ **Gitter:** je Zelle ein Punkt oder der Mittelwert – mittelt Rauschen, Reihenfolge geht verloren
++ Preis: nahe Details gehen verloren, Index ≠ Winkelschritt, keine Maske mehr – also nach Stufe 2, vor Stufe 5
+
+************************************************************
+
+```python -hilfe.py
+import urllib.request
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+QUELLE = "https://raw.githubusercontent.com/TUBAF-IfI-LiaScript/VL_SoftwareprojektRobotik/master/07_LiDAR/daten/"
+
+def lade_scan(name="scan_labor.csv"):
+    """Laborscan /scan: r (720 Abstände in m, inf = ungültig), angle_min, angle_increment in rad."""
+    zeilen = urllib.request.urlopen(QUELLE + name).read().decode().splitlines()
+    kopf = zeilen[0].replace(",", " ").split()
+    angle_min = float(kopf[kopf.index("angle_min") + 1])
+    angle_inc = float(kopf[kopf.index("angle_increment") + 1])
+    r = np.array([float(z) for z in zeilen[1:] if z.strip()])
+    return r, angle_min, angle_inc
+
+def drehe(punkte, grad):
+    """(N, 2)-Punkte um ihren Schwerpunkt drehen, mathematisch positiv."""
+    c, s = np.cos(np.radians(grad)), np.sin(np.radians(grad))
+    m = punkte.mean(axis=0)
+    return (punkte - m) @ np.array([[c, -s], [s, c]]).T + m
+
+def zeige(name, *serien, titel=""):
+    """Punkte in base_footprint zeichnen: zeige("x.png", ("Text", x, y), ("Text", x, y, "-"), ...)"""
+    fig, ax = plt.subplots(figsize=(6.5, 6.5))
+    for s in serien:
+        text, x, y = s[:3]
+        ax.plot(x, y, s[3] if len(s) > 3 else ".", ms=3, label=text)
+    ax.plot(0, 0, "k>", ms=9, label="Roboter (base_footprint)")
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.3)
+    ax.set_xlabel("x in m (vorn)")
+    ax.set_ylabel("y in m (links)")
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
+    ax.set_title(titel)
+    fig.tight_layout()
+    fig.savefig(name, dpi=80)
+    plt.close(fig)
+```
+```python ausduennen.py
+import numpy as np
+from hilfe import lade_scan, zeige
+
+r, angle_min, angle_inc = lade_scan()
+phi = angle_min + np.arange(len(r)) * angle_inc
+ok = np.isfinite(r)                                  # Stufe 3: nur gültige Werte
+x, y = r[ok] * np.cos(phi[ok]) - 0.032, r[ok] * np.sin(phi[ok])   # Stufe 2 kurz: laser -> base_footprint
+
+d_min = 0.03                                         # ausprobieren: 0.01 und 0.10
+behalten = [0]
+for i in range(1, len(x)):                           # entlang des Scans: Reihenfolge bleibt
+    if np.hypot(x[i] - x[behalten[-1]], y[i] - y[behalten[-1]]) >= d_min:
+        behalten.append(i)
+behalten = np.array(behalten)
+
+bleibt = np.zeros(len(x), bool)
+bleibt[behalten] = True
+abstand = np.hypot(x, y)
+print(f"Punkte: {len(x)} -> ausgedünnt: {bleibt.sum()}")
+for von, bis in [(0, 0.3), (0.3, 1), (1, 3), (3, 10)]:
+    im = (abstand >= von) & (abstand < bis)
+    print(f"  {von:>3} bis {bis:>2} m: vorher {im.sum():3d} | nachher {(im & bleibt).sum():3d}")
+zeige("duenn.png", (f"verworfen: {(~bleibt).sum()}", x[~bleibt], y[~bleibt], "x"),
+      (f"behalten: {bleibt.sum()} (d_min = {d_min} m)", x[bleibt], y[bleibt], "o"))
+```
+@lidar
+
+**Ausprobieren:** `d_min = 0.10` – welche Abstandsbereiche verlieren die meisten Punkte, welche fast keine? Erst schätzen, dann prüfen.
+
+    --{{0}}--
+Der Strahlabstand wächst mit dem Abstand: In dreißig Zentimetern liegen zwei Strahlen vier Millimeter auseinander, in drei Metern fast vier Zentimeter. Eine Wand nah am Roboter liefert deshalb viel mehr Punkte als dieselbe Wand weit weg. Eine Frage dazu: Zwei gleich lange Wände, eine in einem halben Meter, eine in drei Metern. Welche gewinnt, wenn Sie eine Ausgleichsgerade legen oder Konsens zählen?
+
+    --{{1}}--
+Die nahe, denn sie hat sechsmal so viele Punkte. Eine Ausgleichsgerade über beide folgt fast nur ihr, und beim Konsens gewinnt sie fast immer. Ausdünnen gleicht die Dichte an. Die einfachste Variante läuft den Scan entlang und behält einen Punkt nur, wenn er mindestens d min vom zuletzt behaltenen entfernt ist. Die Reihenfolge bleibt dabei erhalten, sodass der Sprungabstand in Stufe vier weiter funktioniert. Die zweite Variante legt ein Gitter über die Punkte und behält je Zelle einen Punkt oder den Mittelwert; das mittelt zusätzlich das Rauschen, aber die Reihenfolge nach dem Winkel geht verloren. Beides hat einen Preis: Nahe Details gehen verloren, der Index ist kein Winkelschritt mehr, und anders als die übrigen Verfahren dieser Stufe liefert Ausdünnen keine Maske, sondern wirft Punkte weg. Es braucht Meter, kommt also nach Stufe zwei, und es lohnt sich vor Stufe fünf. Am Laborscan sehen Sie, wie stark das wirkt: Fast ein Drittel aller gültigen Punkte liegt näher als dreißig Zentimeter am Sensor. Mit drei Zentimetern Mindestabstand bleiben davon fünfzehn übrig, jenseits von drei Metern dagegen drei Viertel der Punkte. Nebenbei verschwinden auch die Kopien des Treibers, denn sie liegen null Zentimeter vom Vorgänger entfernt.
 
 ### Weitere Verfahren: Filtern
 
@@ -826,7 +928,7 @@ In zwei Metern liegen zwei Strahlen zweieinhalb Zentimeter auseinander, die Figu
 | **Schattenfilter** – Verbindung zum Nachbarn fast parallel zum Strahl → verwerfen | entfernt Kanten-Mischpunkte | löscht auch Punkte sehr schräger Flächen | vor dem Zerlegen |
 | **Intensität** – Echos mit kleiner Intensität verwerfen | erkennt schwache Echos | beim C1: 0 bis ≈ 50, Bedeutung ungeklärt | erst nach eigener Messung |
 | **Duplikate entfernen** – exakt gleiche Nachbarn zusammenfassen | echte Messungen, richtiger Strahlabstand | Index ≠ Winkelschritt | vor Sprungabstand und Median |
-| **`laser_filters`** – fertige Filterkette (Bereich, Box, Schatten …) per YAML | fertig, einstellbar | Blackbox; auf den Laborrechnern prüfen | schneller Einstieg |
+| **`laser_filters`** – fertige Filterkette (Bereich, Box, Schatten …) per YAML, nächste Folie | fertig, einstellbar | Blackbox; auf den Laborrechnern prüfen | schneller Einstieg |
 
     --{{0}}--
 Weitere Filter, die Sie kennen sollten. Ein Median über die Zeit glättet, ohne Objekte schmaler zu machen, kostet aber Verzögerung, bei voller Fahrt einige Zentimeter. Ein Ausreißertest auf einzelne Punkte entfernt Spikes und leider auch ferne, schmale Objekte. Der Schattenfilter erkennt Mischpunkte daran, dass ihre Verbindung zum Nachbarn fast entlang des Strahls verläuft. Die Intensität könnte schwache Echos markieren; ob sie beim C1 dafür taugt, müssen Sie erst messen. Duplikate zu entfernen bringt Sie zurück zu den echten Messungen. Und das Paket laser_filters bietet viele dieser Filter fertig an, als Kette, die Sie per Parameterdatei einstellen.
@@ -854,11 +956,88 @@ Warum filtern Sie den Ausschnitt vor dem Roboter erst nach Stufe 2, den gültige
 
 </details>
 
+### `laser_filters`: die Filterkette aus der Parameterdatei
+
+```mermaid @mermaid
+flowchart LR
+  S["/scan<br/>LaserScan"] --> C
+  subgraph C["Filterkette"]
+    direction LR
+    F1["filter1<br/>Bereich"] --> F2["filter2<br/>Schatten"] --> F3["filter3<br/>…"]
+  end
+  C --> O["/scan_filtered<br/>LaserScan"]
+  Y["filter.yaml"] -.-> C
+  style C fill:#ffa600,stroke:#b37400,color:#000
+```
+
+<section style="display:flex; gap:2em; flex-wrap:wrap;">
+<div style="flex:1; min-width:300px;">
+
+```yaml filter.yaml
+scan_to_scan_filter_chain:
+  ros__parameters:
+    filter1:
+      name: bereich
+      type: laser_filters/LaserScanRangeFilter
+      params:
+        use_message_range_limits: true   # range_min/range_max der Nachricht
+    filter2:
+      name: schatten
+      type: laser_filters/ScanShadowsFilter
+      params:                            # Werte aus dem Beispiel des Pakets
+        min_angle: 10.0
+        max_angle: 170.0
+        neighbors: 20
+        window: 0
+```
+
+```bash
+ros2 run laser_filters scan_to_scan_filter_chain \
+  --ros-args --params-file filter.yaml
+```
+
+</div>
+<div style="flex:1; min-width:300px;">
+
+<!-- data-type="none" -->
+| heute in der Vorlesung | Typ in `laser_filters/…` |
+| :--------------------- | :----------------------- |
+| gültiger Bereich | `LaserScanRangeFilter` |
+| Ausschnitt (ROI) | `LaserScanBoxFilter` (Kasten in einem tf-Frame) |
+| Median über den Winkel | `LaserScanMedianSpatialFilter` |
+| Median über die Zeit | `LaserArrayFilter` |
+| Schattenfilter | `ScanShadowsFilter` |
+| Einzelpunkt-Ausreißer | `LaserScanSpeckleFilter` |
+| Intensität | `LaserScanIntensityFilter` |
+
+</div>
+</section>
+
+    {{1}}
+************************************************************
+
+**Worauf achten?**
+
++ Ausgang wieder `LaserScan`: verworfene Werte werden `NaN`, jeder Index bleibt – wie unsere Maske
++ jeder Filter hat eine Fensterbreite – der Merke-Kasten gilt auch hier
++ Parameter je Filter in der Paketquelle nachlesen und am eigenen Scan prüfen
++ eigener Knoten: ein Topic mehr, ein Umweg mehr – Zeitstempel bleibt der des Scans
++ installiert? `ros2 pkg prefix laser_filters`, sonst `sudo apt install ros-jazzy-laser-filters`
+
+************************************************************
+
+    --{{0}}--
+Statt jeden Filter selbst zu schreiben, können Sie das Paket laser_filters verwenden. Ein eigener Knoten namens scan_to_scan_filter_chain liest den Scan, schickt ihn durch eine Kette von Filtern und veröffentlicht das Ergebnis als scan_filtered, wieder als LaserScan. Welche Filter in welcher Reihenfolge laufen, steht in einer Parameterdatei: filter1, filter2 und so weiter, jeder mit einem Namen, einem Typ und seinen Parametern. Im Beispiel prüft der erste Filter den gültigen Bereich mit den Grenzen aus der Nachricht, der zweite ist der Schattenfilter für Mischpunkte an Kanten; seine Werte stammen aus dem Beispiel des Pakets, nicht aus einer Messung an unserem Roboter. Die Tabelle rechts ordnet die Filter des Pakets den Verfahren von heute zu. Sie finden fast alles wieder: Bereich, Ausschnitt, beide Mediane, Schatten, Ausreißer und Intensität.
+
+    --{{1}}--
+Worauf sollten Sie achten? Der Ausgang ist wieder ein LaserScan. Verworfene Werte setzt das Paket auf NaN, statt sie zu löschen. Das ist dieselbe Idee wie unsere Maske: Jeder Index bleibt, Nachbarn bleiben Nachbarn, und Ihr Sprungabstand in Stufe vier funktioniert weiter. Zweitens: Ein fertiger Filter hat dieselbe Fensterbreite wie ein selbst geschriebener. Ein Median über fünf Fächer löscht die schmale Figur auch hier. Drittens ist die Dokumentation knapp; die Parameter stehen verlässlich nur im Quelltext des Pakets, und ob ein Wert zu Ihrem Scanner passt, sehen Sie erst am eigenen Scan. Viertens läuft die Kette als eigener Knoten. Das ist ein Topic mehr in Ihrer Pipeline; der Zeitstempel des Scans bleibt erhalten, die Rechenzeit kommt hinzu. Und schließlich: Prüfen Sie, ob das Paket auf Ihrem Rechner installiert ist. Ob Sie selbst filtern oder laser_filters einsetzen, ist eine Wahl, die Sie im Praktikum begründen.
+
+
 ## Stufe 4: Zerlegen (Segmente)
 
 ```mermaid @mermaid
 flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
+  M["1 Scan lesen"] --> K["2 Koordinaten"]
   K --> F["3 Filtern"]
   F --> S["4 Zerlegen<br/>(Segmente)"]
   S --> G["5 Merkmale<br/>und Modell"]
@@ -917,7 +1096,9 @@ $$
 D_\text{max} = r_{n-1}\,\frac{\sin\Delta\varphi}{\sin(\lambda - \Delta\varphi)} + 3\,\sigma_r
 $$
 
-+ $\lambda$: flachster Winkel zwischen Fläche und Strahl, der noch zusammenhängen soll
++ $\lambda$ **wählen Sie**: flachster Winkel zwischen Fläche und Strahl, der noch zusammenhängen soll – ein Winkel für den ganzen Scan, üblich 10–15°; flacher liefert der Scanner ohnehin kaum Echos
++ daraus je Punktpaar eine Schwelle in Metern: trennen, wenn $\lVert p_n - p_{n-1}\rVert > D_\text{max}(r)$
++ fester Parameter, mitwachsende Schwelle – deshalb *adaptiv*
 + $\Delta\varphi = 0{,}72°$, $\sigma_r = 2$ mm
 + ABD: *adaptive breakpoint detector* (Borges, Aldon)
 
@@ -937,10 +1118,11 @@ $$
 <details>
 <summary>📖 <b>Zum Nachlesen:</b> exakte Form, Näherung, Rauschterm</summary>
 
-+ Fläche läuft vom Sensor weg: $r_{n-1}\sin\Delta\varphi/\sin(\lambda - \Delta\varphi)$ – die Formel oben ohne $3\sigma_r$
-+ Fläche läuft auf den Sensor zu: $r_{n-1}\sin\Delta\varphi/\sin(\lambda + \Delta\varphi)$
++ Geometrischer Teil, Fläche läuft vom Sensor **weg**: $r_{n-1}\sin\Delta\varphi/\sin(\lambda - \Delta\varphi)$ – so steht er in der Formel oben
++ Fläche läuft auf den Sensor **zu**: $r_{n-1}\sin\Delta\varphi/\sin(\lambda + \Delta\varphi)$
++ $+3\sigma_r$ kommt in beiden Fällen gleich dazu
 + für $\Delta\varphi \ll \lambda$ beide ≈ $r\,\Delta\varphi/\sin\lambda$
-+ Beispiel 3 m, $\lambda = 12°$: 193 mm (weg), 171 mm (zu), Näherung 181 mm
++ Beispiel 3 m, $\lambda = 12°$, ohne $3\sigma_r$: 193 mm (weg), 171 mm (zu), Näherung 181 mm
 + Literatur oft mit Einfallswinkel $\beta$ zur Normalen: $\beta = 90° - \lambda$, also $r\,\Delta\varphi/\cos\beta$
 + $+3\sigma_r$ verschiebt die wirksame Grenze: $\lambda = 15°$ verbindet in 1 m bis ≈ 13,5°, in 3 m bis ≈ 14,5°
 + ± 30 mm im Datenblatt sind eine Fehlergrenze, kein $\sigma_r$
@@ -948,7 +1130,7 @@ $$
 </details>
 
     --{{0}}--
-Der adaptive Sprungabstand nach Borges und Aldon, kurz ABD für adaptive breakpoint detector, dreht die Frage um. Statt einer Schwelle in Metern legen wir einen Winkel fest: Wie flach darf eine Fläche zum Strahl stehen, damit wir sie noch als zusammenhängend akzeptieren? Diesen Grenzwinkel nennen wir wieder lambda, gemessen zwischen Fläche und Strahl. Im Dreieck aus Sensor, dem Punkt p n minus eins und dem nächsten Punkt liegt am Sensor der Winkelschritt, an p n minus eins der Winkel hundertachtzig Grad minus lambda und am neuen Punkt der Rest, lambda minus Delta phi. Der Sinussatz verknüpft jede Seite mit dem Sinus des gegenüberliegenden Winkels und liefert daraus den größten Abstand, den eine solche Fläche noch erzeugen kann. Für kleine Winkelschritte ist das fast genau r Delta phi durch Sinus lambda, die Näherung von eben. Dazu kommen drei Sigma für das Rauschen. Die Schwelle wächst damit gleichmäßig mit dem Abstand: bei zehn Grad um 78 Millimeter je Meter, dazu fest sechs Millimeter für das Rauschen. In einem Meter sind das 84 Millimeter, in drei Metern 240. Mit fünfzehn Grad sind es 57 und 159. Wer die plus minus dreißig Millimeter des Datenblatts wie ein Sigma behandelt, bekommt überall 84 Millimeter mehr, drei mal dreißig statt drei mal zwei. Das ist sehr vorsichtig, denn die dreißig Millimeter sind eine Grenze, kein Sigma.
+Der adaptive Sprungabstand nach Borges und Aldon, kurz ABD für adaptive breakpoint detector, dreht die Frage um. Statt einer Schwelle in Metern legen wir einen Winkel fest: Wie flach darf eine Fläche zum Strahl stehen, damit wir sie noch als zusammenhängend akzeptieren? Diesen Grenzwinkel nennen wir wieder lambda, gemessen zwischen Fläche und Strahl. Lambda ist Ihr Parameter, ein Winkel für den ganzen Scan: Kleiner verbindet mehr, größer trennt mehr. Üblich sind zehn bis fünfzehn Grad; flacher getroffene Flächen liefern ohnehin kaum noch Echos. Verglichen wird am Ende trotzdem eine Strecke: Aus lambda entsteht für jedes Punktpaar eine eigene Schwelle in Metern, die mit dem Abstand wächst. Deshalb heißt das Verfahren adaptiv. Im Dreieck aus Sensor, dem Punkt p n minus eins und dem nächsten Punkt liegt am Sensor der Winkelschritt, an p n minus eins der Winkel hundertachtzig Grad minus lambda und am neuen Punkt der Rest, lambda minus Delta phi. Der Sinussatz verknüpft jede Seite mit dem Sinus des gegenüberliegenden Winkels und liefert daraus den größten Abstand, den eine solche Fläche noch erzeugen kann. Für kleine Winkelschritte ist das fast genau r Delta phi durch Sinus lambda, die Näherung von eben. Dazu kommen drei Sigma für das Rauschen. Die Schwelle wächst damit gleichmäßig mit dem Abstand: bei zehn Grad um 78 Millimeter je Meter, dazu fest sechs Millimeter für das Rauschen. In einem Meter sind das 84 Millimeter, in drei Metern 240. Mit fünfzehn Grad sind es 57 und 159. Wer die plus minus dreißig Millimeter des Datenblatts wie ein Sigma behandelt, bekommt überall 84 Millimeter mehr, drei mal dreißig statt drei mal zwei. Das ist sehr vorsichtig, denn die dreißig Millimeter sind eine Grenze, kein Sigma.
 
 ### Fest oder adaptiv?
 
@@ -1043,7 +1225,7 @@ Der physikalische Winkelschritt ist 0,72°. Mit 0,5° schrumpft $\sin\Delta\varp
 
 ```mermaid @mermaid
 flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
+  M["1 Scan lesen"] --> K["2 Koordinaten"]
   K --> F["3 Filtern"]
   F --> S["4 Zerlegen<br/>(Segmente)"]
   S --> G["5 Merkmale<br/>und Modell"]
@@ -1201,6 +1383,7 @@ Zum Schluss bekommt jedes Teilstück eine Ausgleichsgerade über alle seine Punk
 + **orthogonal:** Abstand senkrecht zur Geraden minimieren
 + Lösung: Hauptachse der Punktwolke, wie „Orientierung einer Komponente“ in VL 05 – als Gerade in Hesse-Form wie in Stufe 7 (VL 05)
 + Konvention im Scan: $d \ge 0$, Normale vom Roboter weg – „nach links“ aus VL 05 versagt bei einer Wand quer vor dem Roboter
++ Achtung Punktdichte: nahe Punkte liegen dichter und zählen mehr – vorher ausdünnen (Stufe 3) oder gewichten
 
 ```python -hilfe.py
 import urllib.request
@@ -1285,6 +1468,24 @@ Welche Ausgleichsgerade? In VL 05 haben Sie gesehen, dass np.polyfit nur mit ein
 
 ### Konsens: Ausblick auf RANSAC
 
+![Drei Ausschnitte desselben Segments aus 50 Punkten: 30 auf einer Wand bei x = 2 m, 10 auf einer Box 30 cm davor, 10 verstreute Ausreißer. Ziehung 1 legt eine Gerade durch einen Box- und einen Wandpunkt, nur 3 Punkte liegen nahe genug; Ziehung 2 durch zwei Boxpunkte, 10 Inlier; Ziehung 3 durch zwei Wandpunkte, 30 Inlier, größter Konsens](images/konsens_idee.png "Ein Segment, drei Ziehungen: Gerade durch 2 zufällige Punkte, Inlier im Abstand ≤ t = 3σ = 6 mm zählen (erzeugte Darstellung, dasselbe Segment wie in VL 09).")
+
+**Grundidee – zählen statt mitteln:**
+
+1. 2 Punkte zufällig ziehen, Gerade hindurch
+2. Punkte im Korridor ±$t$ zählen (Inlier; hier $t = 3\sigma$ = 6 mm)
+3. oft wiederholen – die Gerade mit dem **größten Konsens** gewinnt
+4. Ausgleichsgerade nur über ihre Inlier
+5. Inlier entfernen, mit dem Rest weitersuchen, bis kein großer Konsens mehr übrig ist
+
+> [!IMPORTANT]
+> **Merke:** Zufällige Kandidaten, Punkte im Korridor abstimmen lassen, größte passende Gruppe gewinnt. Das klappt für jedes Primitiv, das sich aus wenigen Punkten bestimmen lässt: Gerade (2), Kreis (3), Ebene (3).
+
++ Ausreißer stimmen nie geschlossen ab – sie stören nicht, sie fehlen nur im Ergebnis
++ die Box bildet auch Konsens, nur kleineren: nicht gelöscht, sondern im nächsten Durchgang gefunden
+
+> **Im Detail in VL 09:** RANSAC als Algorithmus – Schwelle $t$ wählen, $N$ unterwegs anpassen, mehrere Linien nacheinander, wann es versagt, Code am Laborscan.
+
 **Frage an Sie:** 30 % der Punkte liegen auf der Wand. Wie viele Zweierzüge für 99 % Erfolg – 5, 50 oder 500?
 
     {{1}}
@@ -1318,12 +1519,13 @@ for w in (0.7, 0.5, 0.3, 0.2):             # Anteil der Punkte auf der Wand
 
 </details>
 
++ Achtung Punktdichte: die nahe Wand hat die meisten Punkte und gewinnt – auch das $w$ in $N$ hängt davon ab; ausdünnen hilft (Stufe 3)
 + roter Faden: Mittelwert (VL 04) → Median (VL 05) → Konsens; Details: VL 09
 
 ************************************************************
 
     --{{0}}--
-In VL 05 haben Sie gesehen, wie ein einziger Ausreißer eine Ausgleichsgerade kippt, und wie Zählen statt Mitteln hilft. Daraus wird ein Verfahren: Man zieht zufällig zwei Punkte, legt eine Gerade hindurch und zählt, wie viele Punkte nahe an ihr liegen. Das wiederholt man, und die Gerade mit dem größten Konsens gewinnt. Wie oft muss man ziehen? Nur dreißig Prozent der Punkte liegen auf der Wand. Wie oft müssen Sie ziehen, um mit neunundneunzig Prozent wenigstens einmal zwei Wandpunkte zu erwischen: fünf, fünfzig oder fünfhundert Mal?
+In VL 05 haben Sie gesehen, wie ein einziger Ausreißer eine Ausgleichsgerade kippt, und wie Zählen statt Mitteln hilft. Daraus wird ein Verfahren, und das Bild zeigt es an einem Segment aus Stufe vier: dreißig Punkte auf einer Wand, zehn auf einer Box davor, zehn Ausreißer dazwischen. Eine Ausgleichsgerade über alle fünfzig würde irgendwo dazwischen liegen und keine der beiden Flächen treffen. Stattdessen ziehen wir zufällig zwei Punkte und legen eine Gerade hindurch. Dann zählen wir, wie viele Punkte nahe genug an ihr liegen, hier höchstens sechs Millimeter, also drei Sigma. Diese Punkte heißen Inlier, sie stimmen für die Gerade. In der ersten Ziehung trifft es einen Boxpunkt und einen Wandpunkt: Die Gerade läuft schräg durch das Segment, und nur drei Punkte stimmen zu. In der zweiten Ziehung liegen beide Punkte auf der Box: Zehn Inlier, eine echte Fläche, aber eine kleine. In der dritten liegen beide auf der Wand: Dreißig Punkte stimmen zu, das ist der größte Konsens, und diese Gerade gewinnt. Erst danach legen wir eine Ausgleichsgerade, aber nur über die Inlier. Die Ausreißer stören dabei nicht, denn sie stimmen nie geschlossen für eine Gerade. Und die Box geht nicht verloren: Man entfernt die Wandpunkte und sucht im Rest erneut, so lange, bis kein großer Konsens mehr übrig ist; die verstreuten Ausreißer bleiben dann einfach liegen. Letztlich ist das eine zufällige Suche nach Punkten, die zu einem Modell passen. Deshalb funktioniert sie nicht nur für Geraden, sondern für jedes Primitiv, das sich aus wenigen Punkten bestimmen lässt: einen Kreis aus drei Punkten, eine Ebene in einer 3D-Punktwolke ebenfalls aus drei. Die Einzelheiten kommen in VL 09. Wie oft muss man ziehen? Nur dreißig Prozent der Punkte liegen auf der Wand. Wie oft müssen Sie ziehen, um mit neunundneunzig Prozent wenigstens einmal zwei Wandpunkte zu erwischen: fünf, fünfzig oder fünfhundert Mal?
 
     --{{1}}--
 Die Punkte, die nahe genug an einer Kandidatengeraden liegen, heißen Inlier; ihr Anteil ist w. Ein Paar besteht mit der Wahrscheinlichkeit w Quadrat nur aus Inliern, bei dreißig Prozent also mit neun Prozent. Alle N Ziehungen gehen mit eins minus w Quadrat hoch N schief. Das soll höchstens eins minus p sein; nach N aufgelöst und aufgerundet kommen neunundvierzig Ziehungen heraus. Bei der Hälfte Wandpunkte genügen siebzehn, bei zwanzig Prozent braucht man hundertdreizehn. Die Formel nimmt an, dass die Ziehungen unabhängig sind und mit Zurücklegen erfolgen, dass w bekannt ist und dass zwei Punkte als Stichprobe reichen. In der Praxis schätzt man w unterwegs und passt N an; das kommt in VL 09. Wer erst zerlegt und dann innerhalb eines Segments zieht, hat einen viel größeren Anteil und braucht weniger Versuche; die Stufen hängen also zusammen. Damit haben Sie den roten Faden der Operationen: der Mittelwert aus VL 04, der Median aus VL 05 und jetzt der Konsens. Den Algorithmus mit Schwelle, mehreren Linien und Code behandeln wir in VL 09.
@@ -1369,7 +1571,7 @@ $N = \ln 0{,}01 / \ln 0{,}75 = 16{,}01$, aufgerundet 17.
 
 ```mermaid @mermaid
 flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
+  M["1 Scan lesen"] --> K["2 Koordinaten"]
   K --> F["3 Filtern"]
   F --> S["4 Zerlegen<br/>(Segmente)"]
   S --> G["5 Merkmale<br/>und Modell"]
@@ -1435,7 +1637,7 @@ $r\,\Delta\varphi = 3{,}8$ cm. Die wahren Kanten liegen bis zu einen Strahlabsta
 
 ```mermaid @mermaid
 flowchart LR
-  M["1 Messen und<br/>Scan lesen"] --> K["2 Koordinaten"]
+  M["1 Scan lesen"] --> K["2 Koordinaten"]
   K --> F["3 Filtern"]
   F --> S["4 Zerlegen<br/>(Segmente)"]
   S --> G["5 Merkmale<br/>und Modell"]
@@ -1579,9 +1781,10 @@ Zurück zum Bild vom Anfang. Die Lücke direkt vor dem Sensor besteht aus Eintr�
 <!-- data-type="none" -->
 | Stufe | heute im Detail | Alternativen |
 | :---- | :-------------- | :----------- |
-| 1 Messen und Scan lesen | Laufzeit, `LaserScan`, fünf Fragen an den Treiber | Triangulation, Phase, 3D-LiDAR, Stereo |
+| Sensor (vor Stufe 1) | Laufzeit, Fehlerbilder | Triangulation, Phase, 3D-LiDAR, Stereo |
+| 1 Scan lesen | `LaserScan`, fünf Fragen an den Treiber | – |
 | 2 Koordinaten | polar → kartesisch, tf2 nach `base_footprint`, Verzerrung und Latenz | Kompensation je Strahl, Polarraum |
-| 3 Filtern | gültiger Bereich, Ausschnitt, Median über den Winkel | Median über die Zeit, Schatten-, Ausreißerfilter, `laser_filters` |
+| 3 Filtern | gültiger Bereich, Ausschnitt, Median über den Winkel, Ausdünnen | Median über die Zeit, Schatten-, Ausreißerfilter, `laser_filters` |
 | 4 Zerlegen | fester und adaptiver Sprungabstand | $C_0 + C_1 r$, Clustering, DBSCAN, Gitter |
 | 5 Merkmale und Modell | Split-and-Merge, orthogonale Ausgleichsgerade, Konsens-$N$ | RANSAC, Hough, Kreis, Box |
 | 6 Objekt | Abstand und Breite mit Unsicherheit | Sektor, Fahrschlauch, Klasse |
@@ -1617,21 +1820,21 @@ Aus dem Messwert und seinem Index wird ein Winkel, daraus ein Punkt im Roboter, 
 
 **Ausblick**
 
-+ **Ü 3** (6.1.): Sensordaten prüfen – Ihre Ergebnisse der Aufgabe der Woche
++ **Übung:** Sensordaten prüfen – Ihre Ergebnisse der Aufgabe der Woche
 + **VL 08:** Objekte im Kamerabild – was ist es, und wo steht es?
 + **VL 09:** Objekte im LiDAR-Scan – RANSAC und Clustering im Detail, Tracking, ICP
-+ **Ü 6, P 4:** Objekte im LiDAR, Hinderniserkennung – mit Ihrer eigenen Pipeline
++ **Übung und Praktikum:** Objekte im LiDAR, Hinderniserkennung – mit Ihrer eigenen Pipeline
 
 ************************************************************
 
     --{{1}}--
-Wie geht es weiter? In Übung 3 nach Weihnachten prüfen Sie Sensordaten; bringen Sie Ihre Ergebnisse der Aufgabe der Woche mit. VL 08 behandelt Objekte im Kamerabild: Was ist es, und wo steht es? VL 09 vertieft RANSAC und Clustering und führt über mehrere Scans zu Tracking und Scan-Matching. In Übung 6 und Praktikum 4 bauen Sie daraus Ihre eigene Hinderniserkennung.
+Wie geht es weiter? In der Übung nach Weihnachten prüfen Sie Sensordaten; bringen Sie Ihre Ergebnisse der Aufgabe der Woche mit. VL 08 behandelt Objekte im Kamerabild: Was ist es, und wo steht es? VL 09 vertieft RANSAC und Clustering und führt über mehrere Scans zu Tracking und Scan-Matching. In Übung und Praktikum bauen Sie daraus Ihre eigene Hinderniserkennung.
 
 ## Aufgabe der Woche
 
-**Brücke über Weihnachten bis Ü 3 – eine Stufe in zwei Varianten:**
+**Brücke über Weihnachten bis zur nächsten Übung – eine Stufe in zwei Varianten:**
 
-1. Holen Sie einige Scans aus Ihrer P-1-Aufnahme, rechnen Sie sie in `base_footprint` um und zeichnen Sie ein Kontrollbild.
+1. Holen Sie einige Scans aus Ihrer eigenen Aufnahme aus dem Praktikum, rechnen Sie sie in `base_footprint` um und zeichnen Sie ein Kontrollbild.
    - Aufnahme ohne `/scan`: nehmen Sie `lidar_fehlerbilder`
    - mit `tf2_echo base_scan laser` prüfen, ob `laser` gedreht ist
 2. Wählen Sie eine der Stufen 3 bis 5 und entwerfen Sie zwei Varianten; die übrigen Stufen bleiben gleich.
@@ -1674,12 +1877,12 @@ Unter WSL2 öffnet `plt.show()` oft kein Fenster: Kontrollbild mit `plt.savefig(
 </details>
 
     --{{0}}--
-Zwischen heute und Übung 3 liegen drei Wochen und Weihnachten. Holen Sie einige Scans aus Ihrer eigenen Aufnahme, rechnen Sie sie in den Roboter um und zeichnen Sie ein Kontrollbild. Dann wählen Sie eine Stufe und bauen zwei Varianten, mindestens eine mit einem Verfahren, das wir nur benannt haben. Alle Parameter wählen und begründen Sie selbst. Denken Sie sich einen Testfall aus, den die Vorlesung nicht gezeigt hat, und bringen Sie Ihre Tabelle zu Übung 3 mit. Zum Schluss prüfen Sie sich mit der Selbstkontrolle. Zum Laden eines Scans gibt es eine kleine Hilfe zum Aufklappen; sie lädt nur die Daten und nimmt Ihnen keine Stufe ab.
+Zwischen heute und der nächsten Übung liegen drei Wochen und Weihnachten. Holen Sie einige Scans aus Ihrer eigenen Aufnahme, rechnen Sie sie in den Roboter um und zeichnen Sie ein Kontrollbild. Dann wählen Sie eine Stufe und bauen zwei Varianten, mindestens eine mit einem Verfahren, das wir nur benannt haben. Alle Parameter wählen und begründen Sie selbst. Denken Sie sich einen Testfall aus, den die Vorlesung nicht gezeigt hat, und bringen Sie Ihre Tabelle zur nächsten Übung mit. Zum Schluss prüfen Sie sich mit der Selbstkontrolle. Zum Laden eines Scans gibt es eine kleine Hilfe zum Aufklappen; sie lädt nur die Daten und nimmt Ihnen keine Stufe ab.
 
 **Zum Weiterlesen**
 
 + [SLAMTEC: RPLIDAR C1, Kennwerte](https://www.slamtec.com/en/C1/Spec)
-+ [Slamtec: `sllidar_ros2`](https://github.com/Slamtec/sllidar_ros2)
++ [Slamtec: `sllidar_ros2`](https://github.com/Slamtec/sllidar_ros2) – Treiber des C1, `angle_compensate` in `src/sllidar_node.cpp`
 + [ROS 2: `sensor_msgs/msg/LaserScan`](https://github.com/ros2/common_interfaces/blob/rolling/sensor_msgs/msg/LaserScan.msg)
 + [ros-perception: `laser_filters`](https://github.com/ros-perception/laser_filters)
 + [REP 105: Coordinate Frames for Mobile Platforms](https://www.ros.org/reps/rep-0105.html)
